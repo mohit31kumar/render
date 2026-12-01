@@ -1,7 +1,6 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { Router, type Request, type RequestHandler, type Response } from 'express'
-import type { IncomingHttpHeaders } from 'node:http'
 import { env } from './env.js'
 
 const scrypt = promisify(scryptCallback)
@@ -32,20 +31,13 @@ export function assertAuthConfig(): void {
   if (!format.test(env.adminPasswordHash)) {
     throw new Error('ADMIN_PASSWORD_HASH must be a valid scrypt hash. See server/scripts/hash-password.mjs')
   }
-  if (env.cookieSameSite === 'none' && !env.secureCookies) {
+  if (env.cookieSameSite === 'None' && !env.secureCookies) {
     throw new Error('COOKIE_SAME_SITE=none requires HTTPS/production secure cookies')
   }
 }
 
-export function isTrustedOrigin(origin: string | undefined, headers: IncomingHttpHeaders): boolean {
-  if (!origin) return false
-  if (env.allowedOrigins.includes(origin)) return true
-
-  // Browsers use the backend origin itself when the UI is served on the same host.
-  // This does not open CORS to arbitrary origins: the Host header is set by the browser.
-  const host = headers.host
-  if (!host) return false
-  return origin === `https://${host}` || (env.nodeEnv !== 'production' && origin === `http://${host}`)
+export function isTrustedOrigin(origin: string | undefined): boolean {
+  return Boolean(origin && env.allowedOrigins.includes(origin))
 }
 
 export function getTokenFromCookie(header: string | undefined): string | null {
@@ -135,7 +127,7 @@ export const requireAdmin: RequestHandler = (req, res, next) => {
 
 export const requireTrustedMutationOrigin: RequestHandler = (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
-  if (!isTrustedOrigin(req.get('Origin'), req.headers)) {
+  if (!isTrustedOrigin(req.get('Origin'))) {
     res.status(403).json({ message: 'Untrusted request origin' })
     return
   }
