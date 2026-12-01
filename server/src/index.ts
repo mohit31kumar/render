@@ -53,17 +53,23 @@ server.on('upgrade', (req, socket, head) => {
   }
   const origin = req.headers.origin
   const session = getSession(req.headers.cookie)
-  if (!session || !isTrustedOrigin(origin, req.headers)) {
+  if (!session || !isTrustedOrigin(origin)) {
     socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
     socket.destroy()
     return
   }
   wss.handleUpgrade(req, socket, head, (ws) => {
-    wss.emit('connection', ws, req, session.key)
+    wss.emit('connection', ws, req)
   })
 })
 
-wss.on('connection', (ws: WebSocket, req, sessionKey: string) => {
+wss.on('connection', (ws: WebSocket, req) => {
+  const session = getSession(req.headers.cookie)
+  if (!session) {
+    ws.close(1008, 'Session expired')
+    return
+  }
+  const sessionKey = session.key
   let renderWs: WebSocket | undefined
   const unregister = registerSessionSocket(sessionKey, () => {
     renderWs?.close()
