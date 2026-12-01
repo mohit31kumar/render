@@ -1,6 +1,6 @@
-import { type ReactNode, type HTMLAttributes, forwardRef } from 'react'
+import { type ReactNode, type ButtonHTMLAttributes, forwardRef } from 'react'
 
-interface ButtonProps extends Omit<HTMLAttributes<HTMLButtonElement>, 'type'> {
+interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
   children: ReactNode
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   size?: 'sm' | 'md'
