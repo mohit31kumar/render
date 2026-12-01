@@ -41,6 +41,9 @@ jobs:
       - name: Build backend
         run: npm run build
 
+      - name: Authentication smoke tests
+        run: node scripts/auth-smoke.mjs
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest
