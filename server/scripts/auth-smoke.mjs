@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict'
+import { randomBytes, scryptSync } from 'node:crypto'
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
+import { setTimeout as sleep } from 'node:timers/promises'
+import WebSocket from 'ws'
+
+const adminPassword = 'correct-password-for-security-smoke-2026'
+const salt = randomBytes(24)
+const hash = scryptSync(adminPassword, salt, 64)
+const adminHash = `scrypt$${salt.toString('base64url')}$${hash.toString('base64url')}`
+const trustedOrigin = 'http://localhost:5173'
+
+const probe = createServer()
+await new Promise((resolve, reject) => { probe.once('error', reject); probe.listen(0, '127.0.0.1', resolve) })
+const { port } = probe.address()
+await new Promise(resolve => probe.close(resolve))
+
+const child = spawn(process.execPath, ['dist/index.js'], {
+  cwd: new URL('../', import.meta.url).pathname,
+  env: {
+    ...process.env, PORT: String(port), NODE_ENV: 'test',
+    ALLOWED_ORIGINS: trustedOrigin,
+    ADMIN_PASSWORD_HASH: adminHash, RENDER_API_KEY: 'not-a-real-key',
+  },
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+let output = ''
+child.stdout.on('data', chunk => { output += String(chunk) })
+child.stderr.on('data', chunk => { output += String(chunk) })
+const base = `http://127.0.0.1:${port}`
+async function request(path, options) {
+  return fetch(base + path, options)
+}
+async function wsDenied() {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/api/render/logs/stream`, {
+      headers: { Origin: trustedOrigin },
+    })
+    socket.once('unexpected-response', (_req, response) => {
+      try { assert.equal(response.statusCode, 403); socket.terminate(); resolve() }
+      catch (error) { reject(error) }
+    })
+    socket.once('open', () => { socket.close(); reject(new Error('Unauthorized WebSocket connected')) })
+    socket.once('error', () => {}) // HTTP 403 may also emit an error event.
+    setTimeout(() => { socket.terminate(); reject(new Error('Timed out waiting for WebSocket denial')) }, 3000).unref()
+  })
+}
+try {
+  let ready = false
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if (child.exitCode !== null) throw new Error('Backend exited: ' + output)
+    try {
+      const health = await request('/health')
+      if (health.ok) { ready = true; break }
+    } catch { /* still starting */ }
+    await sleep(150)
+  }
+  assert.equal(ready, true, 'Backend failed to start: ' + output)
+  assert.equal((await request('/api/render/services')).status, 401)
+  await wsDenied()
+
+  assert.equal((await request('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://malicious.example' },
+    body: JSON.stringify({ password: adminPassword }),
+  })).status, 403)
+
+  const bad = await request('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: trustedOrigin },
+    body: JSON.stringify({ password: 'wrong' }),
+  })
+  assert.equal(bad.status, 401)
+
+  const loggedIn = await request('/api/auth/login', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: trustedOrigin },
+    body: JSON.stringify({ password: adminPassword }),
+  })
+  assert.equal(loggedIn.status, 200)
+  const cookie = loggedIn.headers.get('set-cookie')
+  assert(cookie?.includes('HttpOnly'), 'Session must be HttpOnly')
+  assert(cookie?.includes('SameSite=Lax'), 'Local same-site cookie should be Lax')
+  const cookiePair = cookie.split(';')[0]
+  assert.equal((await (await request('/api/auth/session', { headers: { Cookie: cookiePair } })).json()).authenticated, true)
+
+  const logout = await request('/api/auth/logout', {
+    method: 'POST', headers: { Cookie: cookiePair, Origin: trustedOrigin },
+  })
+  assert.equal(logout.status, 200)
+  assert.equal((await (await request('/api/auth/session', { headers: { Cookie: cookiePair } })).json()).authenticated, false)
+  console.log('PASS: health, anonymous API/WS rejection, CSRF origin, bad/good login, cookie, logout')
+} finally {
+  child.kill('SIGTERM')
+}
