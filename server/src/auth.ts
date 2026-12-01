@@ -22,7 +22,7 @@ function sessionKey(token: string): string {
 
 function cleanExpired(): void {
   const now = Date.now()
-  for (const [key, session] of sessions) if (session.expiresAt <= now) sessions.delete(key)
+  for (const [key, session] of sessions) if (session.expiresAt <= now) revokeSession(key)
   for (const [key, entry] of failures) if (entry.expiresAt <= now) failures.delete(key)
 }
 
@@ -39,6 +39,10 @@ export function assertAuthConfig(): void {
 export function isTrustedOrigin(origin: string | undefined): boolean {
   return Boolean(origin && env.allowedOrigins.includes(origin))
 }
+
+// Expiration must also revoke connected log streams, not only future HTTP requests.
+const expirySweep = setInterval(cleanExpired, 60_000)
+expirySweep.unref()
 
 export function getTokenFromCookie(header: string | undefined): string | null {
   for (const part of (header ?? '').split(';')) {
