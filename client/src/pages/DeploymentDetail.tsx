@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { get } from '../api'
+import { get, errorMessage }
+import { parseLogEntries } from '../monitor-utils' from '../api'
 import { Rocket } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { StatusIndicator } from '../components/ui/StatusIndicator'
@@ -109,13 +110,7 @@ export default function DeploymentDetail() {
     type: string
   }
 
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<Array<{ service: Service }>>('/services', { limit: 100 }),
-    enabled: !serviceId && Boolean(id),
-  })
-
-  const resolvedServiceId = serviceId ?? services?.[0]?.service.id
+  const resolvedServiceId = serviceId
 
   const { data: service } = useQuery({
     queryKey: ['service', resolvedServiceId],
@@ -131,7 +126,7 @@ export default function DeploymentDetail() {
 
   const deploymentName = service?.name ?? deploy?.id ?? 'Deployment'
 
-  const { data: buildLogs } = useQuery({
+  const { data: buildLogs, isFetching: buildLoading, error: buildError } = useQuery({
     queryKey: ['deploy-logs', 'build', resolvedServiceId, id],
     queryFn: () =>
       get<LogsResponse>('/logs', {
@@ -143,7 +138,7 @@ export default function DeploymentDetail() {
     enabled: Boolean(resolvedServiceId && activeTab === 'build'),
   })
 
-  const { data: runtimeLogs } = useQuery({
+  const { data: runtimeLogs, isFetching: runtimeLoading, error: runtimeError } = useQuery({
     queryKey: ['deploy-logs', 'runtime', resolvedServiceId, id],
     queryFn: () =>
       get<LogsResponse>('/logs', {
@@ -155,7 +150,7 @@ export default function DeploymentDetail() {
     enabled: Boolean(resolvedServiceId && activeTab === 'runtime'),
   })
 
-  const { data: requestLogs } = useQuery({
+  const { data: requestLogs, isFetching: requestLoading, error: requestError } = useQuery({
     queryKey: ['deploy-logs', 'request', resolvedServiceId, id],
     queryFn: () =>
       get<LogsResponse>('/logs', {
@@ -167,17 +162,17 @@ export default function DeploymentDetail() {
     enabled: Boolean(resolvedServiceId && activeTab === 'request'),
   })
 
-  const { data: events } = useQuery({
+  const { data: events, isFetching: eventsLoading, error: eventsError } = useQuery({
     queryKey: ['deploy-events', resolvedServiceId, id],
     queryFn: () =>
       get<EventsResponse>(`/services/${resolvedServiceId}/events`, { limit: 50 }),
     enabled: Boolean(resolvedServiceId && activeTab === 'events'),
   })
 
-  if (!id) {
+  if (!id || !resolvedServiceId) {
     return (
       <div className="page-container">
-        <p className="text-sm text-danger">Missing deployment ID.</p>
+        <p className="text-sm text-danger">Deployment and service IDs are required. Return to Deployments and select an entry.</p>
         <Link to="/deployments" className="mt-4 inline-block text-sm text-info hover:underline">
           Back to deployments
         </Link>
@@ -197,11 +192,14 @@ export default function DeploymentDetail() {
     { key: 'events', label: 'Events' },
   ]
 
-  const renderLogs = (logs?: LogsResponse) => {
-    if (!logs?.logs?.length) return <p className="text-sm text-text-muted">No logs found.</p>
+  const renderLogs = (logs: LogsResponse | undefined, loading: boolean, error: unknown) => {
+    if (loading) return <p className="text-sm text-text-muted">Loading logs...</p>
+    if (error) return <p role="alert" className="text-sm text-danger">{errorMessage(error)}</p>
+    const entries = parseLogEntries(logs?.logs)
+    if (!entries.length) return <p className="text-sm text-text-muted">No logs found.</p>
     return (
       <div className="space-y-1">
-        {logs.logs.map((log) => {
+        {entries.map((log) => {
           const time = new Date(log.timestamp).toLocaleTimeString()
           return (
             <div key={log.id} className="log-row">
@@ -216,6 +214,8 @@ export default function DeploymentDetail() {
   }
 
   const renderEvents = () => {
+    if (eventsLoading) return <p className="text-sm text-text-muted">Loading events...</p>
+    if (eventsError) return <p role="alert" className="text-sm text-danger">{errorMessage(eventsError)}</p>
     if (!events?.length) return <p className="text-sm text-text-muted">No events found.</p>
     return (
       <div className="space-y-2">
@@ -296,9 +296,9 @@ export default function DeploymentDetail() {
               Deployment overview. Logs and events can be viewed from the service page or via the Logs section.
             </p>
           )}
-          {activeTab === 'build' && renderLogs(buildLogs)}
-          {activeTab === 'runtime' && renderLogs(runtimeLogs)}
-          {activeTab === 'request' && renderLogs(requestLogs)}
+          {activeTab === 'build' && renderLogs(buildLogs, buildLoading, buildError)}
+          {activeTab === 'runtime' && renderLogs(runtimeLogs, runtimeLoading, runtimeError)}
+          {activeTab === 'request' && renderLogs(requestLogs, requestLoading, requestError)}
           {activeTab === 'events' && renderEvents()}
         </div>
       </div>
