@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { get } from '../api'
+import { get, getAllPages, errorMessage } from '../api'
+import { validRange } from '../monitor-utils'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { Activity } from 'lucide-react'
 import { Button } from '../components/ui/Button'
@@ -15,17 +16,18 @@ type MetricSeries = {
 
 function toChartData(series: MetricSeries[] | undefined) {
   if (!series?.length) return []
-  const map = new Map<string, { timestamp: string; [key: string]: number | string }>()
+  const map = new Map<number, { timestamp: number; [key: string]: number | string }>()
   series.forEach((s, idx) => {
-    const label = s.labels.map((l) => l.value).join('-') || `series-${idx + 1}`
+    const label = (s.labels ?? []).map((l) => l.value).join('-') || `series-${idx + 1}`
     s.values.forEach((v) => {
-      const key = v.timestamp
-      const entry = map.get(key) ?? { timestamp: new Date(v.timestamp).toLocaleTimeString() }
+      const key = Date.parse(v.timestamp)
+      if (!Number.isFinite(key) || !Number.isFinite(v.value)) return
+      const entry = map.get(key) ?? { timestamp: key }
       entry[label] = Number(v.value.toFixed(2))
       map.set(key, entry)
     })
   })
-  return Array.from(map.values())
+  return Array.from(map.values()).sort((a,b) => a.timestamp - b.timestamp)
 }
 
 const metrics = [
@@ -34,6 +36,7 @@ const metrics = [
   { key: 'http-requests', label: 'HTTP Requests' },
   { key: 'http-latency', label: 'HTTP Latency' },
   { key: 'bandwidth', label: 'Bandwidth' },
+  { key: 'bandwidth-sources', label: 'Bandwidth sources' },
   { key: 'disk-usage', label: 'Disk Usage' },
   { key: 'instance-count', label: 'Instance Count' },
 ] as const
@@ -45,12 +48,12 @@ export default function Metrics() {
   const [metric, setMetric] = useState<string>('cpu')
   const [resolution, setResolution] = useState('60')
 
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<Array<{ service: { id: string; name: string } }>>('/services', { limit: 100 }),
+  const { data: services, error: serviceError } = useQuery({
+    queryKey: ['services', 'all'],
+    queryFn: ({ signal }) => getAllPages<{ service: { id: string; name: string }; cursor: string }>('/services', {}, signal),
   })
 
-  const { data: metricData, isLoading, refetch } = useQuery({
+  const { data: metricData, isFetching: isLoading, error, refetch } = useQuery({
     queryKey: ['metrics', metric, resource, startTime, endTime, resolution],
     queryFn: () => {
       const params: Record<string, string | number | boolean | undefined> = {
@@ -64,11 +67,11 @@ export default function Metrics() {
     enabled: false,
   })
 
-  function loadMetrics() {
-    refetch()
-  }
+  const valid = Boolean(resource) && validRange(startTime, endTime) && Number.isFinite(Number(resolution)) && Number(resolution) >= 30
+  function loadMetrics() { if (valid) void refetch() }
 
   const chartData = toChartData(metricData)
+  const seriesKeys = Array.from(new Set(chartData.flatMap(row => Object.keys(row)))).filter(key => key !== 'timestamp')
 
   return (
     <div className="page-container">
@@ -126,9 +129,12 @@ export default function Metrics() {
       </div>
 
       <div className="mt-4">
-        <Button onClick={loadMetrics} size="sm">Load Metrics</Button>
+        <Button onClick={loadMetrics} disabled={!valid || isLoading} size="sm">Load Metrics</Button>
       </div>
 
+      {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)}</p>}
+      {!valid && <p className="mt-2 text-sm text-text-muted">Select a service and use valid timestamps (including timezone), with resolution at least 30 seconds.</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(error)}</p>}
       {isLoading && <p className="mt-4 text-sm text-text-muted">Loading metrics...</p>}
 
       {!isLoading && metricData && (
@@ -146,15 +152,15 @@ export default function Metrics() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#E4DAD2" />
-                  <XAxis dataKey="timestamp" stroke="#8C8282" fontSize={12} />
+                  <XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleString()} stroke="#8C8282" fontSize={12} />
                   <YAxis stroke="#8C8282" fontSize={12} />
                   <Tooltip
+                    labelFormatter={v => new Date(Number(v)).toLocaleString()}
                     contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E4DAD2', borderRadius: 8 }}
                     labelStyle={{ color: '#292323' }}
                   />
                   <Legend />
-                  {Object.keys(chartData[0] ?? {})
-                    .filter((k) => k !== 'timestamp')
+                  {seriesKeys
                     .map((key, idx) => (
                       <Line
                         key={key}
