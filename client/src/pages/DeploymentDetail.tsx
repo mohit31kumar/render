@@ -187,8 +187,8 @@ export default function DeploymentDetail() {
     )
   }
 
-  if (isLoading) return <div className="page-container text-sm text-text-muted">Loading deployment...</div>
-  if (error) return <div className="page-container text-sm text-danger">Failed to load deployment: {(error as Error).message}</div>
+  if (isLoading) return <div className="page-container"><LoadingState title="Loading deployment..." /></div>
+  if (error) return <div className="page-container"><ErrorState description={errorMessage(error)} action={<Link to="/deployments" className="btn-secondary">Deployments</Link>} /></div>
   if (!deploy) return <div className="page-container text-sm text-danger">Deployment not found</div>
 
   const tabs: { key: Tab; label: string }[] = [
@@ -209,10 +209,10 @@ export default function DeploymentDetail() {
         {entries.map((log) => {
           const time = new Date(log.timestamp).toLocaleTimeString()
           return (
-            <div key={log.id} className="log-row">
+            <div key={log.id} className="log-row grid grid-cols-[auto_1fr] gap-2 sm:flex">
               <span className="w-20 shrink-0 text-text-muted">{time}</span>
               <span className="w-10 shrink-0 text-text-muted">{log.labels.find((l) => l.name === 'level')?.value?.toUpperCase().slice(0, 5) ?? 'INFO'}</span>
-              <span className="flex-1 break-all text-text-secondary">{highlight(log.message)}</span>
+              <span className="col-span-full min-w-0 flex-1 whitespace-pre-wrap break-all text-text-secondary">{highlight(log.message)}</span>
             </div>
           )
         })}
