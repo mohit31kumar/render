@@ -18,8 +18,8 @@ function toChartData(series: MetricSeries[] | undefined) {
   if (!series?.length) return []
   const map = new Map<number, { timestamp: number; [key: string]: number | string }>()
   series.forEach((s, idx) => {
-    const label = (s.labels ?? []).map((l) => l.value).join('-') || `series-${idx + 1}`
-    s.values.forEach((v) => {
+    const label = ((s.labels ?? []).map((l) => l.value).join('-') || `series-${idx + 1}`) + (s.unit ? ` (${s.unit})` : '')
+    (s.values ?? []).forEach((v) => {
       const key = Date.parse(v.timestamp)
       if (!Number.isFinite(key) || !Number.isFinite(v.value)) return
       const entry = map.get(key) ?? { timestamp: key }
@@ -36,7 +36,6 @@ const metrics = [
   { key: 'http-requests', label: 'HTTP Requests' },
   { key: 'http-latency', label: 'HTTP Latency' },
   { key: 'bandwidth', label: 'Bandwidth' },
-  { key: 'bandwidth-sources', label: 'Bandwidth sources' },
   { key: 'disk-usage', label: 'Disk Usage' },
   { key: 'instance-count', label: 'Instance Count' },
 ] as const
@@ -67,7 +66,7 @@ export default function Metrics() {
     enabled: false,
   })
 
-  const valid = Boolean(resource) && validRange(startTime, endTime) && Number.isFinite(Number(resolution)) && Number(resolution) >= 30
+  const valid = Boolean(resource) && validRange(startTime, endTime) && Number.isInteger(Number(resolution)) && Number(resolution) >= 30
   function loadMetrics() { if (valid) void refetch() }
 
   const chartData = toChartData(metricData)
