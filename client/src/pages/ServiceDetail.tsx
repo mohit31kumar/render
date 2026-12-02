@@ -85,8 +85,8 @@ export default function ServiceDetail() {
     enabled: Boolean(id),
   })
 
-  if (serviceLoading) return <div className="page-container text-sm text-text-muted">Loading service...</div>
-  if (serviceError) return <div role="alert" className="page-container text-sm text-danger">{errorMessage(serviceError)}</div>
+  if (serviceLoading) return <div className="page-container"><LoadingState title="Loading service..." /></div>
+  if (serviceError) return <div className="page-container"><ErrorState description={errorMessage(serviceError)} action={<Link to="/services" className="btn-secondary">All services</Link>} /></div>
   if (!service) return <div className="page-container text-sm text-danger">Service not found</div>
 
   const latestDeploy = deploys?.[0]?.deploy
