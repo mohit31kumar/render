@@ -1,7 +1,7 @@
 # Phase 05 — UI foundation
 
 ## Design direction
-Modern infrastructure console: neutral slate surfaces, indigo accent, restrained semantic green/amber/red/blue indicators, Inter typography, a consistent spacing scale, and clear status text. Light, dark, and system modes share CSS custom properties and Tailwind semantic utilities. The default is the operating-system preference; explicit preferences are persisted locally (no account or server setting).
+Modern infrastructure console: restored warm cream surfaces and burgundy accent, with the original semantic green/amber/red/blue swatches. The companion dark theme uses warm charcoal surfaces and rose accents. Both retain Inter typography and the existing spacing scale. Separate foreground variants ensure readable muted and status text without changing the original brand swatches. Light, dark, and system modes share CSS custom properties and Tailwind semantic utilities. The default is the operating-system preference; explicit preferences are persisted locally (no account or server setting).
 
 ## Implementation
 - Responsive application shell: desktop sidebar, mobile native modal navigation, persistent top header, current section label, actual Render API connection state, sign-out and theme selection.
