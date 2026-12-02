@@ -3,6 +3,9 @@ import express from 'express'
 import cors from 'cors'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createServer } from 'node:http'
+import { existsSync } from 'node:fs'
+import { resolve, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { env } from './env.js'
 import { router, resolveLogQuery } from './routes.js'
 import { appendQuery, assertRenderConfig } from './renderApi.js'
@@ -33,6 +36,21 @@ app.use('/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', requireTrustedMutationOrigin, authRouter)
 app.use('/api/render', requireAdmin, router)
 
+// Optional single-origin deployment: the React build is served by the API service.
+app.use('/api', (_req, res) => { res.status(404).json({ code: 'NOT_FOUND', message: 'API endpoint not found' }) })
+if (env.serveClient) {
+  const directory = env.clientDistDir ? resolve(env.clientDistDir) : fileURLToPath(new URL('../../client/dist/', import.meta.url))
+  const index = join(directory, 'index.html')
+  if (!existsSync(index)) throw new Error('SERVE_CLIENT=true requires a built client/dist/index.html')
+  app.use(express.static(directory, { index: false, dotfiles: 'deny', setHeaders(res, path) {
+    if (path.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache')
+  } }))
+  app.get('*', (req, res, next) => {
+    if (!req.accepts('html') || /\.[^/]+$/.test(req.path)) return next()
+    res.setHeader('Cache-Control', 'no-cache')
+    res.sendFile(index)
+  })
+}
 app.use(errorHandler)
 
 const server = createServer(app)
