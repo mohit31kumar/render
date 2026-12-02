@@ -7,7 +7,7 @@ This avoids third-party cookie blocking and preserves HTTP-only authentication, 
 | Render setting | Value |
 | --- | --- |
 | Root Directory | Leave blank (repository root) |
-| Build Command | `cd client && npm ci && npm run build && cd ../server && npm ci && npm run build` |
+| Build Command | `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build` |
 | Start Command | `node server/dist/index.js` |
 | Health Check Path | `/health` |
 
@@ -28,9 +28,9 @@ Do not set PORT manually. For an existing backend service, change its root direc
 
 ## Alternative: separate frontend and backend
 
-Backend root directory: server; build `npm ci && npm run build`; start `npm start`. Set SERVE_CLIENT=false, NODE_ENV=production, RENDER_API_KEY, ADMIN_PASSWORD_HASH and ALLOWED_ORIGINS to the exact frontend HTTPS origin. For cross-site requests set COOKIE_SAME_SITE=none (Secure is automatic in production). Browser third-party cookie restrictions may still block the session; use the same-origin deployment instead.
+Backend root directory: server; build `npm ci --include=dev && npm run build`; start `npm start`. Set SERVE_CLIENT=false, NODE_ENV=production, RENDER_API_KEY, ADMIN_PASSWORD_HASH and ALLOWED_ORIGINS to the exact frontend HTTPS origin. For cross-site requests set COOKIE_SAME_SITE=none (Secure is automatic in production). Browser third-party cookie restrictions may still block the session; use the same-origin deployment instead.
 
-Frontend static site root directory: client; build `npm ci && npm run build`; publish directory dist. Configure SPA rewrite /* to /index.html. Set VITE_API_URL to the full backend HTTPS URL plus /api/render and VITE_WS_URL to the backend WSS URL plus /api/render/logs/stream. Rebuild after editing VITE_* variables.
+Frontend static site root directory: client; build `npm ci --include=dev && npm run build`; publish directory dist. Configure SPA rewrite /* to /index.html. Set VITE_API_URL to the full backend HTTPS URL plus /api/render and VITE_WS_URL to the backend WSS URL plus /api/render/logs/stream. Rebuild after editing VITE_* variables.
 
 ## Verification
 - GET /health returns {"status":"ok"}.
