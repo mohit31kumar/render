@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router-dom'
-import { get } from '../api'
+import { get, errorMessage } from '../api'
 import { Rocket } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { Badge } from '../components/ui/Badge'
@@ -72,19 +72,20 @@ const formatStatus = (status: string): string => {
 
 export default function ServiceDetail() {
   const { id } = useParams<{ id: string }>()
-  const { data: service, isLoading: serviceLoading } = useQuery({
+  const { data: service, isLoading: serviceLoading, error: serviceError } = useQuery({
     queryKey: ['service', id],
     queryFn: () => get<Service>(`/services/${id}`),
     enabled: Boolean(id),
   })
 
-  const { data: deploys, isLoading: deploysLoading } = useQuery({
+  const { data: deploys, isLoading: deploysLoading, error: deployError } = useQuery({
     queryKey: ['service-deploys', id],
     queryFn: () => get<DeploysResponse>(`/services/${id}/deploys`, { limit: 20 }),
     enabled: Boolean(id),
   })
 
   if (serviceLoading) return <div className="page-container text-sm text-text-muted">Loading service...</div>
+  if (serviceError) return <div role="alert" className="page-container text-sm text-danger">{errorMessage(serviceError)}</div>
   if (!service) return <div className="page-container text-sm text-danger">Service not found</div>
 
   const latestDeploy = deploys?.[0]?.deploy
@@ -96,10 +97,10 @@ export default function ServiceDetail() {
         <div>
           <h2 className="page-title">{service.name}</h2>
           <p className="page-subtitle">
-            {service.type} · {service.serviceDetails.region} · {service.serviceDetails.runtime} · {service.serviceDetails.plan}
+            {service.type} · {service.serviceDetails?.region} · {service.serviceDetails?.runtime} · {service.serviceDetails?.plan}
           </p>
         </div>
-        <StatusIndicator status={statusMap(service.suspended)} />
+        <StatusIndicator status={statusMap(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'} />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -115,17 +116,17 @@ export default function ServiceDetail() {
         <Card>
           <h3 className="label text-text-muted">Runtime</h3>
           <div className="mt-2 space-y-1 text-xs text-text-secondary">
-            <p>Runtime: {service.serviceDetails.runtime ?? '—'}</p>
-            <p>Plan: {service.serviceDetails.plan ?? '—'}</p>
-            <p>Instances: {service.serviceDetails.numInstances ?? '—'}</p>
-            {service.serviceDetails.schedule && <p>Schedule: {service.serviceDetails.schedule}</p>}
+            <p>Runtime: {service.serviceDetails?.runtime ?? '—'}</p>
+            <p>Plan: {service.serviceDetails?.plan ?? '—'}</p>
+            <p>Instances: {service.serviceDetails?.numInstances ?? '—'}</p>
+            {service.serviceDetails?.schedule && <p>Schedule: {service.serviceDetails?.schedule}</p>}
           </div>
         </Card>
         <Card>
           <h3 className="label text-text-muted">Links</h3>
           <div className="mt-2 space-y-1 text-xs">
-            {service.serviceDetails.url && (
-              <a href={service.serviceDetails.url} target="_blank" rel="noreferrer" className="block text-info hover:underline">
+            {service.serviceDetails?.url && (
+              <a href={service.serviceDetails?.url} target="_blank" rel="noreferrer" className="block text-info hover:underline">
                 Service URL
               </a>
             )}
@@ -143,6 +144,8 @@ export default function ServiceDetail() {
 
       <div className="mt-10">
         <h3 className="section-heading">Latest Deployment</h3>
+        {deployError && <p role="alert" className="text-sm text-danger">{errorMessage(deployError)}</p>}
+        {!deploysLoading && !deployError && !deploys?.length && <p className="text-sm text-text-muted">No deployments found.</p>}
         {deploysLoading && <p className="mt-2 text-sm text-text-muted">Loading...</p>}
         {latestDeploy && latestStatus && (
           <Link
