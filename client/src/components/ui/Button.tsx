@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { type ReactNode, type ButtonHTMLAttributes, forwardRef } from 'react'
 
 interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {
@@ -7,14 +8,12 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'typ
   icon?: ReactNode
   iconPosition?: 'left' | 'right'
   fullWidth?: boolean
+  loading?: boolean
   type?: HTMLButtonElement['type']
 }
 
-const variantStyles: Record<string, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-hover shadow-sm hover:shadow-md',
-  secondary: 'border border-border text-text-secondary hover:border-border-hover hover:bg-surface-hover',
-  ghost: 'text-text-muted hover:text-text-secondary hover:bg-surface-hover',
-  danger: 'bg-danger text-white hover:bg-danger/90 shadow-sm hover:shadow-md hover:shadow-danger/20',
+const variantStyles = {
+  primary: 'btn-primary', secondary: 'btn-secondary', ghost: 'btn-ghost', danger: 'btn-danger',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -25,24 +24,28 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     icon,
     iconPosition = 'left',
     fullWidth = false,
-    type,
+    type = 'button',
+    loading = false,
+    disabled,
     className = '',
     ...props
   }, ref) => {
     const sizeClasses = size === 'sm'
-      ? 'px-3 py-1 text-xs'
-      : 'px-4 py-1.5 text-sm'
+      ? 'btn-sm'
+      : ''
 
     return (
       <button
         ref={ref}
         type={type}
-        className={`btn ${variantStyles[variant]} ${sizeClasses} ${fullWidth ? 'w-full' : ''} ${className}`}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
+        className={`${variantStyles[variant]} ${sizeClasses} ${fullWidth ? 'w-full' : ''} ${className}`}
         {...props}
       >
-        {icon && iconPosition === 'left' && <span className="text-current">{icon}</span>}
+        {loading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : icon && iconPosition === 'left' && <span aria-hidden="true" className="shrink-0 text-current">{icon}</span>}
         {children}
-        {icon && iconPosition === 'right' && <span className="text-current">{icon}</span>}
+        {!loading && icon && iconPosition === 'right' && <span aria-hidden="true" className="shrink-0 text-current">{icon}</span>}
       </button>
     )
   },

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
 import { ApiError } from './api'
+import { ThemeProvider } from './theme'
 import { AuthProvider } from './auth'
 import { router } from './router'
 
@@ -11,9 +12,9 @@ const queryClient = new QueryClient({
 export default function AppEntry() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <ThemeProvider><AuthProvider>
         <RouterProvider router={router} />
-      </AuthProvider>
+      </AuthProvider></ThemeProvider>
     </QueryClientProvider>
   )
 }

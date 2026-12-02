@@ -150,13 +150,13 @@ export default function Metrics() {
             <div className="h-80 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E4DAD2" />
-                  <XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleString()} stroke="#8C8282" fontSize={12} />
-                  <YAxis stroke="#8C8282" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" />
+                  <XAxis dataKey="timestamp" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={v => new Date(v).toLocaleString()} stroke="rgb(var(--text-muted))" fontSize={12} />
+                  <YAxis stroke="rgb(var(--text-muted))" fontSize={12} />
                   <Tooltip
                     labelFormatter={v => new Date(Number(v)).toLocaleString()}
-                    contentStyle={{ backgroundColor: '#FFFFFF', border: '1px solid #E4DAD2', borderRadius: 8 }}
-                    labelStyle={{ color: '#292323' }}
+                    contentStyle={{ backgroundColor: 'rgb(var(--surface))', border: '1px solid rgb(var(--border))', borderRadius: 8 }}
+                    labelStyle={{ color: 'rgb(var(--text-primary))' }}
                   />
                   <Legend />
                   {seriesKeys
@@ -165,7 +165,7 @@ export default function Metrics() {
                         key={key}
                         type="monotone"
                         dataKey={key}
-                        stroke={['#22c55e', '#3b82f6', '#ef4444', '#f59e0b', '#8b5cf6', '#ec4899'][idx % 6]}
+                        stroke={['rgb(var(--success))', 'rgb(var(--info))', 'rgb(var(--danger))', 'rgb(var(--warning))', 'rgb(var(--primary))', 'rgb(var(--text-muted))'][idx % 6]}
                         strokeWidth={2}
                         dot={false}
                       />

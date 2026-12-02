@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
+import { EmptyState, ErrorState } from '../components/ui/States'
 import { getAllPages, errorMessage } from '../api'
 import { Activity } from 'lucide-react'
 import { Card } from '../components/ui/Card'
@@ -62,15 +63,9 @@ export default function Services() {
           <div className="skeleton h-20 w-full" />
         </div>
       )}
-      {error && (
-        <div className="mt-4">
-          <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3">
-            <p className="text-sm text-danger">{errorMessage(error)} <button className="underline" onClick={() => void refetch()}>Retry</button></p>
-          </div>
-        </div>
-      )}
+      {error && <ErrorState className="mt-4" description={errorMessage(error)} onRetry={() => void refetch()} />}
 
-      {!isLoading && !error && !services.length && <p className="mt-4 text-sm text-text-muted">No services found.</p>}
+      {!isLoading && !error && !services.length && <EmptyState className="mt-4" title="No services found" description="No services were returned by the connected Render workspace." />}
       <div className="mt-6 grid gap-4">
         {services.map(({ service }) => (
           <div key={service.id} className="card-interactive block">

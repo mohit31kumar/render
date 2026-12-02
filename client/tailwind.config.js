@@ -4,56 +4,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Background hierarchy
-        bg: {
-          DEFAULT: '#F7F3EF',
-          secondary: '#F0EBE4',
-        },
-        surface: {
-          DEFAULT: '#FFFFFF',
-          elevated: '#FCF9F6',
-          hover: '#F5F0EA',
-        },
-        // Borders
-        border: {
-          DEFAULT: '#E4DAD2',
-          hover: '#D1C5B8',
-        },
-        // Text hierarchy
+        bg: { DEFAULT: 'rgb(var(--bg) / <alpha-value>)', secondary: 'rgb(var(--bg-secondary) / <alpha-value>)' },
+        surface: { DEFAULT: 'rgb(var(--surface) / <alpha-value>)', elevated: 'rgb(var(--surface-elevated) / <alpha-value>)', hover: 'rgb(var(--surface-hover) / <alpha-value>)' },
+        border: { DEFAULT: 'rgb(var(--border) / <alpha-value>)', hover: 'rgb(var(--border-hover) / <alpha-value>)' },
         text: {
-          primary: '#292323',
-          secondary: '#665C5C',
-          muted: '#8C8282',
-          disabled: '#A89E9E',
+          primary: 'rgb(var(--text-primary) / <alpha-value>)', secondary: 'rgb(var(--text-secondary) / <alpha-value>)',
+          muted: 'rgb(var(--text-muted) / <alpha-value>)', disabled: 'rgb(var(--text-disabled) / <alpha-value>)',
         },
-        // Primary brand (burgundy)
-        primary: {
-          DEFAULT: '#8F3F4F',
-          hover: '#74303E',
-          soft: '#F3E2E5',
-          glow: 'rgba(143, 63, 79, 0.18)',
-        },
-        // Semantic status colors
-        success: {
-          DEFAULT: '#2F8760',
-          soft: 'rgba(47, 135, 96, 0.10)',
-          glow: 'rgba(47, 135, 96, 0.20)',
-        },
-        warning: {
-          DEFAULT: '#B77A25',
-          soft: 'rgba(183, 122, 37, 0.10)',
-          glow: 'rgba(183, 122, 37, 0.20)',
-        },
-        danger: {
-          DEFAULT: '#B94343',
-          soft: 'rgba(185, 67, 67, 0.10)',
-          glow: 'rgba(185, 67, 67, 0.20)',
-        },
-        info: {
-          DEFAULT: '#527A9E',
-          soft: 'rgba(82, 122, 158, 0.10)',
-          glow: 'rgba(82, 122, 158, 0.20)',
-        },
+        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', hover: 'rgb(var(--primary-hover) / <alpha-value>)', soft: 'rgb(var(--primary) / 0.12)', glow: 'rgb(var(--primary) / 0.18)' },
+        'on-primary': 'rgb(var(--on-primary) / <alpha-value>)',
+        'on-danger': 'rgb(var(--on-danger) / <alpha-value>)',
+        success: { DEFAULT: 'rgb(var(--success) / <alpha-value>)', soft: 'rgb(var(--success) / 0.10)', glow: 'rgb(var(--success) / 0.20)' },
+        warning: { DEFAULT: 'rgb(var(--warning) / <alpha-value>)', soft: 'rgb(var(--warning) / 0.10)', glow: 'rgb(var(--warning) / 0.20)' },
+        danger: { DEFAULT: 'rgb(var(--danger) / <alpha-value>)', soft: 'rgb(var(--danger) / 0.10)', glow: 'rgb(var(--danger) / 0.20)' },
+        info: { DEFAULT: 'rgb(var(--info) / <alpha-value>)', soft: 'rgb(var(--info) / 0.10)', glow: 'rgb(var(--info) / 0.20)' },
       },
       fontFamily: {
         sans: ['"Inter"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],
@@ -94,9 +58,9 @@ export default {
         'shadow-sm': '0 1px 2px 0 rgba(0, 0, 0, 0.06)',
         'shadow-md': '0 4px 6px -1px rgba(0, 0, 0, 0.08)',
         'shadow-lg': '0 10px 15px -3px rgba(0, 0, 0, 0.08)',
-        'shadow-glow': '0 0 14px rgba(143, 63, 79, 0.12)',
-        'shadow-glow-success': '0 0 14px rgba(47, 135, 96, 0.12)',
-        'shadow-glow-danger': '0 0 14px rgba(185, 67, 67, 0.12)',
+        'shadow-glow': '0 0 14px rgb(var(--primary) / 0.12)',
+        'shadow-glow-success': '0 0 14px rgb(var(--success) / 0.12)',
+        'shadow-glow-danger': '0 0 14px rgb(var(--danger) / 0.12)',
       },
       transitionDuration: {
         'fast': '150ms',

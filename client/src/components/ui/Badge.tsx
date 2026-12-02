@@ -11,10 +11,10 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 
 const variantStyles: Record<BadgeVariant, string> = {
   default: 'bg-surface-hover text-text-secondary border-border',
-  success: 'bg-success/15 text-success border-success/20',
-  warning: 'bg-warning/15 text-warning border-warning/20',
-  danger: 'bg-danger/15 text-danger border-danger/20',
-  info: 'bg-info/15 text-info border-info/20',
+  success: 'bg-success/10 text-success border-success/20',
+  warning: 'bg-warning/10 text-warning border-warning/20',
+  danger: 'bg-danger/10 text-danger border-danger/20',
+  info: 'bg-info/10 text-info border-info/20',
 }
 
 const dotColors: Record<BadgeVariant, string> = {
@@ -37,7 +37,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
         className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${variantStyles[variant]} ${sizeClasses} ${className}`}
         {...props}
       >
-        {dot && <span className={`h-1.5 w-1.5 rounded-full ${dotColors[variant]}`} />}
+        {dot && <span aria-hidden="true" className={`shrink-0 h-1.5 w-1.5 rounded-full ${dotColors[variant]}`} />}
         {children}
       </span>
     )
