@@ -1,6 +1,10 @@
 # Phase 02 — Single-admin security
 
-**Status:** Implementation review; validate CI and deployment before merging.
+**Deployment:** Same-origin hosting is recommended. See [PRODUCTION.md](../PRODUCTION.md).
+
+## Session-cookie troubleshooting
+
+If login returns success but the next session check returns unauthenticated, verify the request origins and the cookie rejection reason in browser DevTools. Cross-site deployments require COOKIE_SAME_SITE=none and HTTPS but may still be blocked by browser privacy settings. The recommended fix is SERVE_CLIENT=true with the single-service build commands and relative VITE_API_URL/VITE_WS_URL in [PRODUCTION.md](../PRODUCTION.md). Keep the password hash, API key, HTTP-only cookie and strict origin checks unchanged.
 
 ## Configuration
 
