@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
-import { get, errorMessage }
-import { parseLogEntries } from '../monitor-utils' from '../api'
+import { get, errorMessage } from '../api'
+import { parseLogEntries } from '../monitor-utils'
 import { Rocket } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { StatusIndicator } from '../components/ui/StatusIndicator'
@@ -131,11 +131,13 @@ export default function DeploymentDetail() {
     queryFn: () =>
       get<LogsResponse>('/logs', {
         resource: resolvedServiceId ?? undefined,
+        startTime: deploy?.startedAt ?? deploy?.createdAt,
+        endTime: deploy?.finishedAt,
         type: 'build',
         limit: 50,
         direction: 'backward',
       }),
-    enabled: Boolean(resolvedServiceId && activeTab === 'build'),
+    enabled: Boolean(deploy && resolvedServiceId && activeTab === 'build'),
   })
 
   const { data: runtimeLogs, isFetching: runtimeLoading, error: runtimeError } = useQuery({
@@ -143,11 +145,13 @@ export default function DeploymentDetail() {
     queryFn: () =>
       get<LogsResponse>('/logs', {
         resource: resolvedServiceId ?? undefined,
+        startTime: deploy?.startedAt ?? deploy?.createdAt,
+        endTime: deploy?.finishedAt,
         type: 'app',
         limit: 50,
         direction: 'backward',
       }),
-    enabled: Boolean(resolvedServiceId && activeTab === 'runtime'),
+    enabled: Boolean(deploy && resolvedServiceId && activeTab === 'runtime'),
   })
 
   const { data: requestLogs, isFetching: requestLoading, error: requestError } = useQuery({
@@ -155,18 +159,20 @@ export default function DeploymentDetail() {
     queryFn: () =>
       get<LogsResponse>('/logs', {
         resource: resolvedServiceId ?? undefined,
+        startTime: deploy?.startedAt ?? deploy?.createdAt,
+        endTime: deploy?.finishedAt,
         type: 'request',
         limit: 50,
         direction: 'backward',
       }),
-    enabled: Boolean(resolvedServiceId && activeTab === 'request'),
+    enabled: Boolean(deploy && resolvedServiceId && activeTab === 'request'),
   })
 
   const { data: events, isFetching: eventsLoading, error: eventsError } = useQuery({
     queryKey: ['deploy-events', resolvedServiceId, id],
     queryFn: () =>
       get<EventsResponse>(`/services/${resolvedServiceId}/events`, { limit: 50 }),
-    enabled: Boolean(resolvedServiceId && activeTab === 'events'),
+    enabled: Boolean(deploy && resolvedServiceId && activeTab === 'events'),
   })
 
   if (!id || !resolvedServiceId) {
