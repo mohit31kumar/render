@@ -1,3 +1,4 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useQuery } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router-dom'
 import { get, errorMessage } from '../api'
@@ -93,20 +94,13 @@ export default function ServiceDetail() {
 
   return (
     <div className="page-container">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="page-title">{service.name}</h2>
-          <p className="page-subtitle">
-            {service.type} · {service.serviceDetails?.region} · {service.serviceDetails?.runtime} · {service.serviceDetails?.plan}
-          </p>
-        </div>
-        <StatusIndicator status={statusMap(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'} />
-      </div>
+      <Link to="/services" className="mb-3 inline-block text-sm text-primary hover:underline">← All services</Link>
+      <PageHeader title={service.name} description={[service.type, service.serviceDetails?.region, service.serviceDetails?.runtime, service.serviceDetails?.plan].filter(Boolean).join(' · ')} actions={<StatusIndicator status={statusMap(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'} />} />
 
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card>
-          <h3 className="label text-text-muted">Service</h3>
-          <div className="mt-2 space-y-1 text-xs text-text-secondary">
+          <h3 className="text-sm font-semibold text-text-primary">Service</h3>
+          <div className="mt-3 space-y-2 break-words text-sm text-text-secondary">
             <p>ID: {service.id}</p>
             <p>Owner: {service.ownerId}</p>
             <p>Branch: {service.branch ?? '—'}</p>
@@ -114,8 +108,8 @@ export default function ServiceDetail() {
           </div>
         </Card>
         <Card>
-          <h3 className="label text-text-muted">Runtime</h3>
-          <div className="mt-2 space-y-1 text-xs text-text-secondary">
+          <h3 className="text-sm font-semibold text-text-primary">Runtime</h3>
+          <div className="mt-3 space-y-2 break-words text-sm text-text-secondary">
             <p>Runtime: {service.serviceDetails?.runtime ?? '—'}</p>
             <p>Plan: {service.serviceDetails?.plan ?? '—'}</p>
             <p>Instances: {service.serviceDetails?.numInstances ?? '—'}</p>
@@ -123,8 +117,8 @@ export default function ServiceDetail() {
           </div>
         </Card>
         <Card>
-          <h3 className="label text-text-muted">Links</h3>
-          <div className="mt-2 space-y-1 text-xs">
+          <h3 className="text-sm font-semibold text-text-primary">Links</h3>
+          <div className="mt-3 space-y-2 text-sm">
             {service.serviceDetails?.url && (
               <a href={service.serviceDetails?.url} target="_blank" rel="noreferrer" className="block text-info hover:underline">
                 Service URL
@@ -150,10 +144,10 @@ export default function ServiceDetail() {
         {latestDeploy && latestStatus && (
           <Link
             to={`/deployments/${latestDeploy.id}?serviceId=${service.id}`}
-            className="list-row-interactive mt-3"
+            className="list-row-interactive mt-3 flex-wrap gap-3"
           >
             <StatusIndicator status={latestStatus.status} label={latestStatus.label} size="md" />
-            <div className="flex-1 ml-3">
+            <div className="min-w-0 flex-1 break-words">
               <p className="text-sm text-text-primary">
                 {service.name} · #{latestDeploy.id}
               </p>
@@ -167,7 +161,7 @@ export default function ServiceDetail() {
       </div>
 
       <div className="mt-10">
-        <h3 className="section-heading">Recent Deployments</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="section-heading">Recent deployments</h3><Link to={`/deployments?serviceId=${encodeURIComponent(service.id)}`} className="text-sm text-primary hover:underline">Full history</Link></div>
         <div className="mt-3 space-y-2">
           {deploysLoading && <p className="text-sm text-text-muted">Loading...</p>}
           {deploys?.map(({ deploy }) => {
@@ -178,7 +172,7 @@ export default function ServiceDetail() {
                 to={`/deployments/${deploy.id}?serviceId=${service.id}`}
                 className="list-row-interactive"
               >
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-3">
                   <StatusIndicator
                     status={ds?.status ?? 'unknown'}
                     label={ds?.label ?? formatStatus(deploy.status)}
