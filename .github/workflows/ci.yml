@@ -77,3 +77,6 @@ jobs:
 
       - name: UI foundation token checks
         run: node scripts/ui-foundation-smoke.mjs
+
+      - name: Same-origin proxy smoke tests
+        run: node scripts/proxy-smoke.mjs
