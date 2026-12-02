@@ -33,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(password: string) {
     ++revision.current
+    setLoading(false)
     await authRequest('/login', { method: 'POST', body: JSON.stringify({ password }) })
     const session = await authRequest<{ authenticated: boolean }>('/session')
     if (!session.authenticated) throw new Error('Your browser did not retain the session cookie. Check cookie settings and backend origin.')
