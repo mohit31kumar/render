@@ -44,6 +44,9 @@ jobs:
       - name: Authentication smoke tests
         run: node scripts/auth-smoke.mjs
 
+      - name: Render API regression tests (mocked)
+        run: node scripts/api-smoke.mjs
+
   frontend:
     name: Frontend typecheck and build
     runs-on: ubuntu-latest
