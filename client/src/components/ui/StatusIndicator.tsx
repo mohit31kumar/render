@@ -44,7 +44,7 @@ export const StatusIndicator = forwardRef<HTMLDivElement, StatusIndicatorProps>(
     return (
       <div ref={ref} className={`flex items-center gap-2 ${className}`} {...props}>
         {showDot && (
-          <span className={`${dotSize} rounded-full ${config.color} ${pulseClass}`} />
+          <span aria-hidden="true" className={`shrink-0 ${dotSize} rounded-full ${config.color} ${pulseClass}`} />
         )}
         {displayLabel && (
           <span className={`${textSize} text-text-secondary`}>{displayLabel}</span>
