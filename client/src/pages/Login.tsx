@@ -10,7 +10,8 @@ export default function Login() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const destination = (location.state as { from?: string } | null)?.from ?? '/'
+  const requested = (location.state as { from?: string } | null)?.from
+  const destination = requested?.startsWith('/') && !requested.startsWith('//') ? requested : '/'
   if (authenticated) return <Navigate to={destination} replace />
 
   async function submit(event: FormEvent) {
