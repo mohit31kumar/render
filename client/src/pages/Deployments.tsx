@@ -1,6 +1,9 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Select } from '../components/ui/Input'
+import { Button } from '../components/ui/Button'
 import { get, getAllPages, mapLimited, errorMessage } from '../api'
 import { Rocket } from 'lucide-react'
 import { Card } from '../components/ui/Card'
@@ -41,7 +44,9 @@ const formatStatus = (status: string): string => {
 }
 
 export default function Deployments() {
-  const [selected, setSelected] = useState('')
+  const [searchParams] = useSearchParams()
+  const [selected, setSelected] = useState(searchParams.get('serviceId') ?? '')
+  const [statusFilter, setStatusFilter] = useState('')
   const [cursor, setCursor] = useState<string>()
   const { data: services, error: serviceError, isLoading: serviceLoading } = useQuery({
     queryKey: ['services', 'all'],
@@ -76,13 +81,16 @@ export default function Deployments() {
 
   return (
     <div className="page-container">
-      <h2 className="page-title">Deployments</h2>
-      <p className="page-subtitle">{selected ? 'Deployment history for the selected service' : 'Latest five deployments per service'}</p>
-      <label className="form-label mt-4" htmlFor="deploy-service">Service</label>
-      <select id="deploy-service" className="form-input" value={selected} onChange={e => {setSelected(e.target.value);setCursor(undefined)}}>
-        <option value="">All services (recent deployments)</option>
-        {services?.map(({service}) => <option key={service.id} value={service.id}>{service.name}</option>)}
-      </select>
+      <PageHeader title="Deployments" description={selected ? 'Deployment history for the selected service' : 'Latest five deployments per service'} actions={<Button variant="secondary" onClick={() => void refetch()} disabled={!serviceIds.length}>Refresh</Button>} />
+      <div className="card mt-6 grid gap-4 sm:grid-cols-2">
+        <Select label="Service" value={selected} onChange={e => {setSelected(e.target.value);setCursor(undefined)}}>
+          <option value="">All services (recent deployments)</option>
+          {services?.map(({service}) => <option key={service.id} value={service.id}>{service.name}</option>)}
+        </Select>
+        <Select label="Filter displayed status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="">All statuses</option>{Object.entries(deployStatusConfig).map(([key,value]) => <option key={key} value={key}>{value.label}</option>)}
+        </Select>
+      </div>
       {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)}</p>}
       {(error || Boolean(result?.failed)) && <p role="alert" className="mt-3 text-sm text-danger">{error ? errorMessage(error) : `${result?.failed} service requests failed; results are partial.`} <button className="underline" onClick={() => void refetch()}>Retry</button></p>}
       {!serviceLoading && !serviceError && !services?.length && <p className="mt-3 text-sm text-text-muted">No services found.</p>}
@@ -91,27 +99,22 @@ export default function Deployments() {
         {deploysMap?.[0]?.deploys.length === 20 && deploysMap[0].deploys[19]?.cursor && <button className="text-info underline" onClick={() => setCursor(deploysMap[0].deploys[19].cursor)}>Next page</button>}
       </div>}
 
-      {(isLoading || serviceLoading) && (
-        <div className="mt-6 space-y-2">
-          <div className="skeleton h-16 w-full" />
-          <div className="skeleton h-16 w-full" />
-          <div className="skeleton h-16 w-full" />
-        </div>
-      )}
+      {(isLoading || serviceLoading) && <LoadingState className="mt-6" title="Loading deployments..." />}
 
       <div className="mt-6 space-y-2">
         {allDeploys?.length === 0 && !result?.failed && (
-          <p className="text-sm text-text-muted">No deployments found.</p>
+          <EmptyState title="No deployments found" />
         )}
-        {allDeploys?.map((deploy) => {
+        {allDeploys && allDeploys.length > 0 && !allDeploys.some(d => !statusFilter || d.status === statusFilter) && <EmptyState title="No deployments match this status" description="Try another status or page." />}
+        {allDeploys?.filter(deploy => !statusFilter || deploy.status === statusFilter).map((deploy) => {
           const ds = deployStatusConfig[deploy.status]
           return (
             <Link
               key={`${deploy.serviceId}-${deploy.id}`}
               to={`/deployments/${deploy.id}?serviceId=${deploy.serviceId}`}
-              className="list-row-interactive"
+              className="list-row-interactive gap-3"
             >
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-wrap items-center gap-3">
                 <StatusIndicator
                   status={ds?.status ?? 'unknown'}
                   label={ds?.label ?? formatStatus(deploy.status)}
