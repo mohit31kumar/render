@@ -8,14 +8,14 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(
   ({ children, variant = 'default', hoverable = false, className = '', ...props }, ref) => {
-    const base = 'rounded-lg border border-border bg-surface p-4 shadow-sm transition-all duration-fast'
+    const base = 'card min-w-0'
     const variants = {
       default: '',
       elevated: 'bg-surface-elevated',
       interactive: 'bg-surface-elevated',
     }
     const hover = hoverable || variant === 'interactive'
-      ? 'hover:border-border-hover hover:bg-surface-hover hover:shadow-md cursor-pointer'
+      ? 'hover:border-border-hover hover:bg-surface-hover hover:shadow-md'
       : ''
 
     return (
@@ -48,7 +48,7 @@ export const StatCard = forwardRef<HTMLDivElement, StatCardProps>(
           <span>{label}</span>
         </div>
         <div className="mt-2 flex items-end gap-2">
-          <p className="text-page text-text-primary">{value}</p>
+          <p className="text-3xl font-semibold tabular-nums tracking-tight text-text-primary">{value}</p>
           {trend && <span className="text-sm text-text-muted">{trend}</span>}
         </div>
       </Card>
