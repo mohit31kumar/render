@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import express from 'express'
-import { MockAgent, setGlobalDispatcher } from 'undici'
+import { Agent, MockAgent, setGlobalDispatcher, fetch } from 'undici'
 
 process.env.NODE_ENV = 'test'
 process.env.RENDER_API_KEY = 'test-only-not-a-real-key'
@@ -13,7 +13,7 @@ const { errorHandler } = await import('../dist/errors.js')
 const { renderApi, appendQuery } = await import('../dist/renderApi.js')
 const agent = new MockAgent()
 agent.disableNetConnect()
-agent.enableNetConnect('127.0.0.1')
+const local = new Agent()
 setGlobalDispatcher(agent)
 const upstream = agent.get('https://api.render.com')
 
@@ -25,7 +25,7 @@ await once(server, 'listening')
 const base = 'http://127.0.0.1:' + server.address().port + '/api/render'
 
 async function check(path, status, code) {
-  const response = await fetch(base + path)
+  const response = await fetch(base + path, { dispatcher: local })
   assert.equal(response.status, status, path)
   const body = await response.json()
   if (code) assert.equal(body.code, code, path)
@@ -103,5 +103,6 @@ try {
 } finally {
   server.closeAllConnections()
   await new Promise(resolve => server.close(resolve))
+  await local.close()
   await agent.close()
 }
