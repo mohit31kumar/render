@@ -351,7 +351,7 @@ export default function Logs() {
             variant={live ? 'danger' : 'primary'}
             size="sm"
             onClick={toggleLive}
-            disabled={!resource}
+            disabled={!resource && !live}
             icon={<Circle size={12} />}
           >
             {live ? 'Stop Live' : 'Live'}
@@ -371,7 +371,7 @@ export default function Logs() {
       <div className="card mt-6">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <div className="xl:col-span-2">
-          <Select label="Service" value={resource} onChange={(e) => { setResource(e.target.value); setLogType(''); setLevel(''); setPageToken(null) }}>
+          <Select label="Service" value={resource} onChange={(e) => { setResource(e.target.value); if (!e.target.value) { setLive(false); setPaused(false); setLiveLogs([]); setSnapshot([]); setStreamStatus('Idle') }; setLogType(''); setLevel(''); setPageToken(null) }}>
             <option value="">{servicesLoading ? 'Loading services...' : 'Select a service'}</option>
             {services?.map(({ service }) => (
               <option key={service.id} value={service.id}>
