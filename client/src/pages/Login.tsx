@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { LockKeyhole, LoaderCircle } from 'lucide-react'
+import { LockKeyhole } from 'lucide-react'
+import { Button } from '../components/ui/Button'
+import { Input } from '../components/ui/Input'
 import { useAuth } from '../auth'
 
 export default function Login() {
@@ -36,17 +38,8 @@ export default function Login() {
           <div><h1 className="text-xl font-semibold text-text-primary">Render Monitor</h1>
           <p className="text-xs text-text-muted">Private infrastructure console</p></div>
         </div>
-        <div>
-          <label htmlFor="admin-password" className="form-label">Admin password</label>
-          <input id="admin-password" autoFocus type="password" autoComplete="current-password"
-            required value={password} onChange={event => setPassword(event.target.value)}
-            className="form-input" placeholder="Enter admin password" />
-        </div>
-        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-        <button type="submit" disabled={submitting} className="btn-primary w-full py-2 disabled:opacity-60">
-          {submitting && <LoaderCircle className="animate-spin" size={16} />}
-          {submitting ? 'Signing in...' : 'Sign in'}
-        </button>
+        <Input id="admin-password" label="Admin password" autoFocus type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Enter admin password" error={error || undefined} />
+        <Button type="submit" loading={submitting} fullWidth>{submitting ? 'Signing in...' : 'Sign in'}</Button>
       </form>
     </div>
   )
