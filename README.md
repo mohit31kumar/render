@@ -12,7 +12,7 @@ A read-only monitoring dashboard for your [Render](https://render.com) infrastru
 
 Render Monitor is a self-hostable web application that proxies the Render REST and WebSocket APIs through a small backend. The frontend is a fast React single-page app; the backend keeps your `RENDER_API_KEY` server-side and forwards requests to `https://api.render.com`.
 
-It is designed for developers and small teams who want a lighter-weight, read-only alternative to the Render dashboard for day-to-day monitoring.
+It is designed for a single administrator who want a lighter-weight, read-only alternative to the Render dashboard for day-to-day monitoring.
 
 ---
 
@@ -54,7 +54,7 @@ Render Monitor uses a proxy model so the API key never reaches the browser.
 | ---------- | ------------------------------------------------------------------- |
 | Frontend   | React 18, TypeScript, Vite, Tailwind CSS, TanStack Query, Recharts  |
 | Backend    | Node.js, Express, TypeScript, WebSocket (`ws`), Undici              |
-| Deployment | Render (Web Service + Static Site), GitHub Actions (keep-alive)    |
+| Deployment | Render (single Web Service recommended), GitHub Actions (CI and keep-alive)    |
 
 ---
 
@@ -72,7 +72,7 @@ Render Monitor uses a proxy model so the API key never reaches the browser.
 cd server
 npm install
 cp .env.example .env
-# edit .env and set RENDER_API_KEY
+# run node scripts/hash-password.mjs and set ADMIN_PASSWORD_HASH and RENDER_API_KEY in .env
 npm run dev
 ```
 
@@ -103,7 +103,7 @@ The dev server runs on `http://localhost:5173` and proxies `/api` to the backend
 
    ```bash
    curl http://localhost:3001/api/render/connection/status
-   # {"connected":true}
+   # 401 until authenticated
    ```
 
 3. Open `http://localhost:5173` and confirm the dashboard loads without proxy errors.
@@ -136,26 +136,17 @@ The dev server runs on `http://localhost:5173` and proxies `/api` to the backend
 
 Full instructions live in the [deployment guide](docs/deployment.html) and [`PRODUCTION.md`](PRODUCTION.md).
 
-### Backend Service
+### Recommended: one Render Web Service
 
-- Type: **Web Service** (Node)
-- Build: `cd server && npm install && npm run build`
+Serve the React build and API at the same HTTPS origin to avoid third-party cookie restrictions.
+
+- Root directory: repository root (blank in Render settings).
+- Build: `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build`
 - Start: `node server/dist/index.js`
-- Env: `RENDER_API_KEY`, `NODE_ENV=production` (leave `PORT` to Render)
+- Backend env: `SERVE_CLIENT=true`, `NODE_ENV=production`, `ADMIN_PASSWORD_HASH`, `RENDER_API_KEY`, `ALLOWED_ORIGINS` (the web service HTTPS URL), `COOKIE_SAME_SITE=lax`.
+- Frontend build env: `VITE_API_URL=/api/render`, `VITE_WS_URL=/api/render/logs/stream`.
 
-### Frontend (Static Site or Web Service)
-
-**Static Site (recommended):**
-
-- Build: `cd client && npm install && npm run build`
-- Publish directory: `client/dist`
-
-**Web Service:**
-
-- Build: `cd client && npm install && npm run build`
-- Start: `npm run preview` (from the `client` directory)
-
-Set `VITE_API_URL` and `VITE_WS_URL` to your backend URL before building.
+For separate frontend and backend services, see [PRODUCTION.md](PRODUCTION.md). Cross-site cookies may be blocked even with SameSite=None. Do not expose admin secrets to Vite variables.
 
 ### GitHub Keep-Alive
 
