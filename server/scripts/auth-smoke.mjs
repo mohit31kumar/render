@@ -2,6 +2,9 @@ import assert from 'node:assert/strict'
 import { randomBytes, scryptSync } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import WebSocket from 'ws'
 
@@ -16,12 +19,15 @@ await new Promise((resolve, reject) => { probe.once('error', reject); probe.list
 const { port } = probe.address()
 await new Promise(resolve => probe.close(resolve))
 
+const fixture = mkdtempSync(join(tmpdir(), 'render-monitor-client-'))
+writeFileSync(join(fixture, 'index.html'), '<!doctype html><title>Render Monitor test</title>')
 const child = spawn(process.execPath, ['dist/index.js'], {
   cwd: new URL('../', import.meta.url).pathname,
   env: {
     ...process.env, PORT: String(port), NODE_ENV: 'test',
     ALLOWED_ORIGINS: trustedOrigin,
     ADMIN_PASSWORD_HASH: adminHash, RENDER_API_KEY: 'not-a-real-key',
+    SERVE_CLIENT: 'true', CLIENT_DIST_DIR: fixture, COOKIE_SAME_SITE: 'lax',
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
@@ -57,6 +63,9 @@ try {
     await sleep(150)
   }
   assert.equal(ready, true, 'Backend failed to start: ' + output)
+  assert.match(await (await request('/services/srv-test', {headers: {Accept: 'text/html'}})).text(), /Render Monitor test/)
+  assert.equal((await request('/api/unknown')).status, 404)
+  assert.equal((await request('/missing.js')).status, 404)
   assert.equal((await request('/api/render/services')).status, 401)
   await wsDenied()
 
@@ -115,4 +124,5 @@ try {
   console.log('PASS: health, anonymous API/WS rejection, CSRF origin, bad/good login, cookie, logout')
 } finally {
   child.kill('SIGTERM')
+  rmSync(fixture, {recursive: true, force: true})
 }
