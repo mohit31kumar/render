@@ -7,6 +7,8 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? (nodeEnv === 'production'
   .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)
 
 export const env = {
+  renderTimeoutMs: Number(process.env.RENDER_TIMEOUT_MS ?? 15000),
+  defaultOwnerId: process.env.RENDER_OWNER_ID?.trim() || undefined,
   port: Number(process.env.PORT ?? 3001),
   renderApiKey: process.env.RENDER_API_KEY ?? '',
   nodeEnv,
