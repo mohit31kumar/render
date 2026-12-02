@@ -1,6 +1,7 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { get } from '../api'
+import { get, getAllPages, mapLimited, errorMessage } from '../api'
 import { Rocket } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { StatusIndicator } from '../components/ui/StatusIndicator'
@@ -40,28 +41,29 @@ const formatStatus = (status: string): string => {
 }
 
 export default function Deployments() {
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<Array<{ service: { id: string; name: string } }>>('/services', { limit: 50 }),
+  const [selected, setSelected] = useState('')
+  const [cursor, setCursor] = useState<string>()
+  const { data: services, error: serviceError, isLoading: serviceLoading } = useQuery({
+    queryKey: ['services', 'all'],
+    queryFn: ({ signal }) => getAllPages<{ service: { id: string; name: string }; cursor: string }>('/services', {}, signal),
   })
 
   const serviceMap = new Map((services ?? []).map((s) => [s.service.id, s.service.name]))
-  const serviceIds = (services ?? []).map((s) => s.service.id)
+  const serviceIds = selected ? [selected] : (services ?? []).map((s) => s.service.id)
 
-  const { data: deploysMap, isLoading } = useQuery({
-    queryKey: ['all-deploys', serviceIds],
-    queryFn: async () => {
-      const entries = await Promise.all(
-        serviceIds.slice(0, 20).map(async (serviceId) => {
-          const deploys = await get<DeploysResponse>(`/services/${serviceId}/deploys`, { limit: 5 })
-          return { serviceId, deploys }
-        }),
-      )
-      return entries
+  const { data: result, isLoading, error, refetch } = useQuery({
+    queryKey: ['all-deploys', serviceIds, cursor, selected],
+    queryFn: async ({signal}) => {
+      const results = await mapLimited(serviceIds, async serviceId => ({
+        serviceId,
+        deploys: await get<DeploysResponse>(`/services/${serviceId}/deploys`, {limit: selected ? 20 : 5, cursor: selected ? cursor : undefined}, signal)
+      }))
+      return { entries: results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []), failed: results.filter(r => r.status === 'rejected').length }
     },
     enabled: serviceIds.length > 0,
   })
 
+  const deploysMap = result?.entries
   const allDeploys = deploysMap
     ?.flatMap((entry) =>
       entry.deploys.map((d) => ({
@@ -75,9 +77,21 @@ export default function Deployments() {
   return (
     <div className="page-container">
       <h2 className="page-title">Deployments</h2>
-      <p className="page-subtitle">Recent deploys across all services</p>
+      <p className="page-subtitle">{selected ? 'Deployment history for the selected service' : 'Latest five deployments per service'}</p>
+      <label className="form-label mt-4" htmlFor="deploy-service">Service</label>
+      <select id="deploy-service" className="form-input" value={selected} onChange={e => {setSelected(e.target.value);setCursor(undefined)}}>
+        <option value="">All services (recent deployments)</option>
+        {services?.map(({service}) => <option key={service.id} value={service.id}>{service.name}</option>)}
+      </select>
+      {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)}</p>}
+      {(error || Boolean(result?.failed)) && <p role="alert" className="mt-3 text-sm text-danger">{error ? errorMessage(error) : `${result?.failed} service requests failed; results are partial.`} <button className="underline" onClick={() => void refetch()}>Retry</button></p>}
+      {!serviceLoading && !serviceError && !services?.length && <p className="mt-3 text-sm text-text-muted">No services found.</p>}
+      {selected && <div className="mt-3 flex gap-4">
+        {cursor && <button className="text-info underline" onClick={() => setCursor(undefined)}>First page</button>}
+        {deploysMap?.[0]?.deploys.length === 20 && deploysMap[0].deploys[19]?.cursor && <button className="text-info underline" onClick={() => setCursor(deploysMap[0].deploys[19].cursor)}>Next page</button>}
+      </div>}
 
-      {isLoading && (
+      {(isLoading || serviceLoading) && (
         <div className="mt-6 space-y-2">
           <div className="skeleton h-16 w-full" />
           <div className="skeleton h-16 w-full" />
@@ -86,7 +100,7 @@ export default function Deployments() {
       )}
 
       <div className="mt-6 space-y-2">
-        {allDeploys?.length === 0 && (
+        {allDeploys?.length === 0 && !result?.failed && (
           <p className="text-sm text-text-muted">No deployments found.</p>
         )}
         {allDeploys?.map((deploy) => {

@@ -2,7 +2,9 @@ import { Outlet, Link, useLocation } from 'react-router-dom'
 import { LayoutDashboard, Server, Rocket, FileText, Activity, Settings, LogOut } from 'lucide-react'
 import { StatusIndicator } from './components/ui/StatusIndicator'
 import { useAuth } from './auth'
-import { useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { get, errorMessage } from './api'
+import { useEffect, useState } from 'react'
 
 const navItems = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -16,6 +18,8 @@ const navItems = [
 export default function App() {
   const location = useLocation()
   const { logout, refresh } = useAuth()
+  const [logoutError, setLogoutError] = useState('')
+  const connection = useQuery({ queryKey: ['connection-status'], queryFn: ({ signal }) => get<{ connected: boolean }>('/connection/status', {}, signal), refetchInterval: 60000, retry: false })
   useEffect(() => {
     const handleUnauthorized = () => { void refresh() }
     window.addEventListener('render-monitor:unauthorized', handleUnauthorized)
@@ -43,8 +47,9 @@ export default function App() {
           })}
         </nav>
         <div className="border-t border-border px-4 py-3 space-y-3">
-          <StatusIndicator status="live" size="sm" />
-          <button type="button" onClick={() => void logout().catch(console.error)}
+          <StatusIndicator status={connection.isError ? 'failed' : connection.data?.connected ? 'live' : 'unknown'} label={connection.isError ? 'Disconnected' : connection.data?.connected ? 'Connected' : 'Checking connection'} size="sm" />
+          {logoutError && <p role="alert" className="text-xs text-danger">{logoutError}</p>}
+          <button type="button" onClick={() => { setLogoutError(''); void logout().catch(error => setLogoutError(errorMessage(error))) }}
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-hover hover:text-text-primary">
             <LogOut size={16} /> Sign out
           </button>

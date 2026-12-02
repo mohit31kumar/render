@@ -1,17 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useRef } from 'react'
-import { get, createLogStreamUrl } from '../api'
+import { get, createLogStreamUrl, getAllPages, errorMessage } from '../api'
+import { parseLogEntries, mergeLogs, validRange, type LogEntry } from '../monitor-utils'
 import { Play, Pause, Trash2, Circle } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { Select } from '../components/ui/Input'
 import { Badge } from '../components/ui/Badge'
-
-type LogEntry = {
-  id: string
-  message: string
-  timestamp: string
-  labels: Array<{ name: string; value: string }>
-}
 
 type LogsResponse = {
   hasMore: boolean
@@ -20,7 +14,7 @@ type LogsResponse = {
   logs: LogEntry[]
 }
 
-type Service = { id: string; name: string; type: string }
+type Service = { id: string; name: string; type: string; ownerId?: string }
 
 type RangePreset = '15m' | '1h' | '6h' | '24h' | '7d' | 'custom'
 
@@ -98,34 +92,41 @@ export default function Logs() {
   const [live, setLive] = useState(false)
   const [liveLogs, setLiveLogs] = useState<LogEntry[]>([])
   const [paused, setPaused] = useState(false)
+  const [snapshot, setSnapshot] = useState<LogEntry[]>([])
+  const [streamStatus, setStreamStatus] = useState('Idle')
+  const [streamError, setStreamError] = useState('')
+  const [reconnectKey, setReconnectKey] = useState(0)
+  const valid = validRange(startTime, endTime)
   const wsRef = useRef<WebSocket | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const autoScrollRef = useRef(true)
 
-  const { data: services } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<Array<{ service: Service }>>('/services', { limit: 100 }),
+  const { data: services, error: serviceError, isLoading: servicesLoading, refetch: retryServices } = useQuery({
+    queryKey: ['services', 'all'],
+    queryFn: ({ signal }) => getAllPages<{ service: Service; cursor: string }>('/services', {}, signal),
   })
+  const ownerId = services?.find(row => row.service.id === resource)?.service.ownerId
 
   const { data: logTypes } = useQuery({
-    queryKey: ['log-values', 'type', resource],
-    queryFn: () => get<string[]>('/logs/values', { label: 'type', resource: resource || undefined }),
+    queryKey: ['log-values', 'type', resource, ownerId],
+    queryFn: () => get<string[]>('/logs/values', { label: 'type', resource: resource || undefined, ownerId }),
     enabled: Boolean(resource),
   })
 
   const { data: logLevels } = useQuery({
-    queryKey: ['log-values', 'level', resource],
-    queryFn: () => get<string[]>('/logs/values', { label: 'level', resource: resource || undefined }),
+    queryKey: ['log-values', 'level', resource, ownerId],
+    queryFn: () => get<string[]>('/logs/values', { label: 'level', resource: resource || undefined, ownerId }),
     enabled: Boolean(resource),
   })
 
-  const { data: logsData, refetch, isFetching } = useQuery({
-    queryKey: ['logs', resource, logType, level, text, direction, limit, startTime, endTime, pageToken],
+  const { data: logsData, refetch, isFetching, error: historyError } = useQuery({
+    queryKey: ['logs', resource, ownerId, logType, level, text, direction, limit, startTime, endTime, pageToken],
     queryFn: () => {
       const params: Record<string, string | number | boolean | undefined> = {
         limit,
         direction,
         resource: resource || undefined,
+        ownerId,
         type: logType || undefined,
         level: level || undefined,
         text: text || undefined,
@@ -134,7 +135,7 @@ export default function Logs() {
       }
       return get<LogsResponse>('/logs', params)
     },
-    enabled: Boolean(resource) && !live,
+    enabled: Boolean(resource) && !live && valid,
   })
 
   useEffect(() => {
@@ -145,55 +146,82 @@ export default function Logs() {
 
   useEffect(() => {
     if (!live || !resource) return
-
-    const params: Record<string, string | number | boolean | undefined> = {
-      resource,
-      type: logType || undefined,
-      level: level || undefined,
-      text: text || undefined,
-      direction,
-      limit: 100,
-    }
-    if (startTime) params.startTime = startTime
-    if (endTime) params.endTime = endTime
-
-    const url = createLogStreamUrl(params)
-    const ws = new WebSocket(url)
-    wsRef.current = ws
-
-    ws.onopen = () => {
-      console.log('Connected to Render log stream')
-    }
-    ws.onmessage = (event) => {
+    let disposed = false
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let attempts = 0
+    let ws: WebSocket | undefined
+    let terminal = false
+    setLiveLogs([])
+    setSnapshot([])
+    setPaused(false)
+    setStreamError('')
+    function connect() {
+      if (disposed) return
+      setStreamStatus(attempts ? 'Reconnecting...' : 'Connecting...')
       try {
-        const data = JSON.parse(event.data)
-        if (data.type === 'error') {
-          console.error('Stream error:', data.message)
-          return
+        // The live subscription must not inherit a fixed historical end time.
+        ws = new WebSocket(createLogStreamUrl({ resource, ownerId, type: logType || undefined, level: level || undefined, text: text || undefined, limit: 100 }))
+        wsRef.current = ws
+        ws.onopen = () => {
+          if (!disposed) { setStreamStatus('Connected to backend'); setStreamError('') }
         }
-        setLiveLogs((prev) => {
-          const next = [...prev, data]
-          return next.length > 5000 ? next.slice(-5000) : next
-        })
-        if (autoScrollRef.current) {
-          bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+        ws.onmessage = event => {
+          if (disposed) return
+          try {
+            const data = JSON.parse(String(event.data))
+            if (data?.type === 'error') {
+              setStreamError(typeof data.message === 'string' ? data.message : 'Log stream failed')
+              return
+            }
+            const entries = parseLogEntries(data)
+            if (entries.length) {
+              attempts = 0
+              setStreamStatus('Receiving logs')
+              setLiveLogs(prev => mergeLogs(prev, entries))
+            }
+          } catch { /* Ignore malformed frames instead of crashing the log viewer. */ }
         }
-      } catch {
-        // ignore
+        ws.onerror = () => { if (!disposed) setStreamError('Log connection interrupted.') }
+        ws.onclose = event => {
+          if (disposed) return
+          if (event.code === 1008) {
+            terminal = true
+            setStreamStatus('Rejected')
+            setStreamError(previous => previous || 'Log subscription rejected. Check the service, workspace or session.')
+            window.dispatchEvent(new Event('render-monitor:unauthorized'))
+          } else if (!terminal && attempts < 5) {
+            const delay = Math.min(1000 * 2 ** attempts++, 15000)
+            setStreamStatus('Reconnecting...')
+            retry = setTimeout(connect, delay)
+          } else {
+            setStreamStatus('Disconnected')
+            setStreamError(previous => previous || 'Stream disconnected. Select reconnect to try again.')
+          }
+        }
+      } catch (error) {
+        setStreamStatus('Disconnected')
+        setStreamError(errorMessage(error))
       }
     }
-    ws.onerror = () => {
-      console.error('Log stream error')
-    }
-    ws.onclose = () => {
-      console.log('Log stream closed')
-    }
-
+    connect()
     return () => {
-      ws.close()
+      disposed = true
+      if (retry) clearTimeout(retry)
+      ws?.close()
       wsRef.current = null
     }
-  }, [live, resource, logType, level, text, direction, startTime, endTime])
+  }, [live, resource, ownerId, logType, level, text, reconnectKey])
+
+  useEffect(() => {
+    if (live && !paused && autoScrollRef.current) bottomRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [liveLogs, live, paused])
+
+  useEffect(() => { setPageToken(null) }, [resource, ownerId, logType, level, text, direction, startTime, endTime])
+
+  function togglePaused() {
+    if (!paused) setSnapshot(liveLogs)
+    setPaused(previous => !previous)
+  }
 
   function handlePresetChange(preset: RangePreset) {
     setRangePreset(preset)
@@ -225,6 +253,9 @@ export default function Logs() {
       wsRef.current?.close()
       setLive(false)
       setLiveLogs([])
+      setSnapshot([])
+      setPaused(false)
+      setStreamStatus('Idle')
     } else {
       setPageToken(null)
       setLive(true)
@@ -233,6 +264,7 @@ export default function Logs() {
 
   function clearLogs() {
     setLiveLogs([])
+    setSnapshot([])
   }
 
   function handleScroll() {
@@ -242,7 +274,7 @@ export default function Logs() {
     }
   }
 
-  const logs = live ? liveLogs : logsData?.logs ?? []
+  const logs = live ? (paused ? snapshot : liveLogs) : parseLogEntries(logsData?.logs)
   const hasMore = !live && (logsData?.hasMore ?? false)
 
   const highlight = (message: string) => {
@@ -320,13 +352,14 @@ export default function Logs() {
             variant={live ? 'danger' : 'primary'}
             size="sm"
             onClick={toggleLive}
+            disabled={!resource}
             icon={<Circle size={12} />}
           >
             {live ? 'Stop Live' : 'Live'}
           </Button>
           {live && (
             <>
-              <Button variant="secondary" size="sm" onClick={() => setPaused(!paused)} icon={paused ? <Play size={12} /> : <Pause size={12} />}>
+              <Button variant="secondary" size="sm" onClick={togglePaused} icon={paused ? <Play size={12} /> : <Pause size={12} />}>
                 {paused ? 'Resume' : 'Pause'}
               </Button>
               <Button variant="secondary" size="sm" onClick={clearLogs} icon={<Trash2 size={12} />}>
@@ -340,8 +373,8 @@ export default function Logs() {
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-6">
         <div className="md:col-span-2">
           <label className="form-label">Service</label>
-          <Select value={resource} onChange={(e) => setResource(e.target.value)}>
-            <option value="">All services</option>
+          <Select value={resource} onChange={(e) => { setResource(e.target.value); setLogType(''); setLevel(''); setPageToken(null) }}>
+            <option value="">{servicesLoading ? 'Loading services...' : 'Select a service'}</option>
             {services?.map(({ service }) => (
               <option key={service.id} value={service.id}>
                 {service.name}
@@ -369,14 +402,14 @@ export default function Logs() {
         </div>
         <div>
           <label className="form-label">Direction</label>
-          <Select value={direction} onChange={(e) => setDirection(e.target.value as 'backward' | 'forward')}>
+          <Select value={direction} disabled={live} onChange={(e) => setDirection(e.target.value as 'backward' | 'forward')}>
             <option value="backward">Newest first</option>
             <option value="forward">Oldest first</option>
           </Select>
         </div>
         <div>
           <label className="form-label">Time range</label>
-          <Select value={rangePreset} onChange={(e) => handlePresetChange(e.target.value as RangePreset)}>
+          <Select value={rangePreset} disabled={live} onChange={(e) => handlePresetChange(e.target.value as RangePreset)}>
             {RANGE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
@@ -390,6 +423,7 @@ export default function Logs() {
           <input
             type="text"
             value={startTime}
+            disabled={live}
             onChange={(e) => handleManualStartChange(e.target.value)}
             placeholder="2024-01-01T00:00:00Z"
             className="form-input"
@@ -400,6 +434,7 @@ export default function Logs() {
           <input
             type="text"
             value={endTime}
+            disabled={live}
             onChange={(e) => handleManualEndChange(e.target.value)}
             placeholder="2024-01-01T01:00:00Z"
             className="form-input"
@@ -407,10 +442,19 @@ export default function Logs() {
         </div>
       </div>
 
+      <div className="mt-3">
+        <label className="form-label" htmlFor="log-search">Search log text</label>
+        <input id="log-search" className="form-input" value={text} onChange={e => { setText(e.target.value); setPageToken(null) }} placeholder="Filter by log text" />
+      </div>
+      {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)} <button onClick={() => void retryServices()} className="underline">Retry services</button></p>}
+      {!valid && !live && <p role="alert" className="mt-3 text-sm text-danger">Enter valid ISO timestamps with timezone, in chronological order.</p>}
+      {historyError && !live && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(historyError)}</p>}
+      {live && <div className="mt-3 flex items-center gap-3 text-sm"><span role="status">{paused ? 'Paused (incoming logs buffered)' : streamStatus}</span><Button size="sm" variant="secondary" onClick={() => setReconnectKey(n => n + 1)}>Reconnect</Button></div>}
+      {live && streamError && <p role="alert" className="mt-2 text-sm text-danger">{streamError}</p>}
       {!live && (
         <div className="mt-3 flex items-center gap-2">
-          <Button onClick={() => { setPageToken(null); refetch() }} size="sm">Refresh</Button>
-          {hasMore && logsData?.nextStartTime && (
+          <Button onClick={() => { if (pageToken) setPageToken(null); else void refetch() }} disabled={!resource || !valid || isFetching} size="sm">Refresh</Button>
+          {hasMore && (logsData?.nextStartTime || logsData?.nextEndTime) && (
             <Button variant="secondary" size="sm" onClick={() => setPageToken({ startTime: logsData.nextStartTime, endTime: logsData.nextEndTime })}>
               Next page
             </Button>
@@ -439,10 +483,9 @@ export default function Logs() {
           {!resource ? (
             <p className="text-xs text-text-muted">Select a service to view logs.</p>
           ) : logs.length === 0 ? (
-            <p className="text-xs text-text-muted">No logs found.</p>
+            <p className="text-xs text-text-muted">{live ? 'Waiting for log entries...' : isFetching ? 'Loading logs...' : historyError ? 'Unable to load logs.' : 'No logs found.'}</p>
           ) : null}
-          {!paused &&
-            resource &&
+          {resource &&
             logs.map((log) => {
               const levelLabel = log.labels.find((l) => l.name === 'level')?.value ?? 'info'
               const time = new Date(log.timestamp).toLocaleTimeString()

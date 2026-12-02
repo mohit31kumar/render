@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { authRequest } from './api'
 
 type AuthContextValue = {
@@ -13,29 +14,39 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [authenticated, setAuthenticated] = useState(false)
   const [loading, setLoading] = useState(true)
-  async function refresh() {
+  const queryClient = useQueryClient()
+  const revision = useRef(0)
+  const refresh = useCallback(async () => {
+    const request = ++revision.current
     try {
       const session = await authRequest<{ authenticated: boolean }>('/session')
+      if (request !== revision.current) return
+      if (!session.authenticated) queryClient.clear()
       setAuthenticated(session.authenticated)
     } catch {
-      setAuthenticated(false)
+      if (request === revision.current) { queryClient.clear(); setAuthenticated(false) }
     } finally {
-      setLoading(false)
+      if (request === revision.current) setLoading(false)
     }
-  }
-  useEffect(() => { void refresh() }, [])
+  }, [queryClient])
+  useEffect(() => { void refresh() }, [refresh])
 
   async function login(password: string) {
+    ++revision.current
+    setLoading(false)
     await authRequest('/login', { method: 'POST', body: JSON.stringify({ password }) })
+    const session = await authRequest<{ authenticated: boolean }>('/session')
+    if (!session.authenticated) throw new Error('Your browser did not retain the session cookie. Check cookie settings and backend origin.')
+    queryClient.clear()
     setAuthenticated(true)
+    setLoading(false)
   }
 
   async function logout() {
-    try {
-      await authRequest('/logout', { method: 'POST' })
-    } finally {
-      setAuthenticated(false)
-    }
+    ++revision.current
+    await authRequest('/logout', { method: 'POST' })
+    queryClient.clear()
+    setAuthenticated(false)
   }
 
   return (

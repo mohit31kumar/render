@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { get } from '../api'
+import { getAllPages, errorMessage } from '../api'
 import { Activity } from 'lucide-react'
 import { Card } from '../components/ui/Card'
 import { StatusIndicator } from '../components/ui/StatusIndicator'
@@ -41,9 +41,9 @@ const statusMap = (suspended: string): 'live' | 'suspended' => {
 }
 
 export default function Services() {
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<ServicesResponse>('/services', { limit: 100 }),
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['services', 'all'],
+    queryFn: ({ signal }) => getAllPages<ServicesResponse[number]>('/services', {}, signal),
   })
 
   const services = data ?? []
@@ -52,7 +52,7 @@ export default function Services() {
     <div className="page-container">
       <div className="flex items-center justify-between">
         <h2 className="page-title">Services</h2>
-        <span className="text-xs text-text-muted">{services.length} total</span>
+        <span className="text-xs text-text-muted">{data ? services.length + ' total' : '—'}</span>
       </div>
 
       {isLoading && (
@@ -65,40 +65,37 @@ export default function Services() {
       {error && (
         <div className="mt-4">
           <div className="rounded-lg border border-danger/30 bg-danger/10 px-4 py-3">
-            <p className="text-sm text-danger">Failed to load services</p>
+            <p className="text-sm text-danger">{errorMessage(error)} <button className="underline" onClick={() => void refetch()}>Retry</button></p>
           </div>
         </div>
       )}
 
+      {!isLoading && !error && !services.length && <p className="mt-4 text-sm text-text-muted">No services found.</p>}
       <div className="mt-6 grid gap-4">
         {services.map(({ service }) => (
-          <Link
-            key={service.id}
-            to={`/services/${service.id}`}
-            className="card-interactive block"
-          >
+          <div key={service.id} className="card-interactive block">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="card text-text-primary">{service.name}</h3>
+                <h3 className="card text-text-primary"><Link to={`/services/${service.id}`} className="hover:underline">{service.name}</Link></h3>
                 <p className="mt-1 text-xs text-text-muted">
-                  {typeLabel[service.type] ?? service.type} · {service.serviceDetails.region ?? '—'} · {service.serviceDetails.runtime ?? '—'} · {service.serviceDetails.plan ?? '—'}
+                  {typeLabel[service.type] ?? service.type} · {service.serviceDetails?.region ?? '—'} · {service.serviceDetails?.runtime ?? '—'} · {service.serviceDetails?.plan ?? '—'}
                 </p>
               </div>
-              <StatusIndicator status={statusMap(service.suspended)} />
+              <StatusIndicator status={statusMap(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'} />
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-text-muted">
-              {service.serviceDetails.url && (
-                <a href={service.serviceDetails.url} target="_blank" rel="noreferrer" className="text-info hover:underline">
-                  {service.serviceDetails.url}
+              {service.serviceDetails?.url && (
+                <a href={service.serviceDetails?.url} target="_blank" rel="noreferrer" className="text-info hover:underline">
+                  {service.serviceDetails?.url}
                 </a>
               )}
               <a href={service.dashboardUrl} target="_blank" rel="noreferrer" className="text-info hover:underline">
                 Dashboard
               </a>
               {service.branch && <span>Branch: {service.branch}</span>}
-              {service.serviceDetails.schedule && <span>Schedule: {service.serviceDetails.schedule}</span>}
+              {service.serviceDetails?.schedule && <span>Schedule: {service.serviceDetails?.schedule}</span>}
             </div>
-          </Link>
+          </div>
         ))}
       </div>
     </div>

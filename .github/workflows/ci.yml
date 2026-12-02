@@ -69,3 +69,8 @@ jobs:
 
       - name: Build frontend
         run: npm run build
+
+      - name: Frontend regression tests
+        run: |
+          npx tsc src/monitor-utils.ts --target ES2022 --module ESNext --moduleResolution bundler --skipLibCheck --outDir .test-build
+          node scripts/frontend-smoke.mjs
