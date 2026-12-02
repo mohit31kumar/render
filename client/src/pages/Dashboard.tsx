@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { get } from '../api'
+import { get, getAllPages, mapLimited, errorMessage } from '../api'
 import { Server, Activity, Rocket } from 'lucide-react'
 import { Badge } from '../components/ui/Badge'
 import { StatCard, Card } from '../components/ui/Card'
@@ -50,35 +50,33 @@ const formatStatus = (status: string): string => {
 }
 
 export default function Dashboard() {
-  const { data: services, isLoading: servicesLoading } = useQuery({
-    queryKey: ['services'],
-    queryFn: () => get<Array<{ service: Service }>>('/services', { limit: 100 }),
+  const { data: services, isLoading: servicesLoading, error: serviceError, refetch: retryServices } = useQuery({
+    queryKey: ['services', 'all'],
+    queryFn: ({ signal }) => getAllPages<{ service: Service; cursor: string }>('/services', {}, signal),
   })
 
   const serviceIds = (services ?? []).map((s) => s.service.id)
   const serviceNameMap = new Map((services ?? []).map((s) => [s.service.id, s.service.name]))
 
-  const { data: latestDeploys } = useQuery({
+  const { data: deployResult, isFetching: deployLoading, error: deployError, refetch: retryDeploys } = useQuery({
     queryKey: ['dashboard-deploys', serviceIds],
-    queryFn: async () => {
-      if (serviceIds.length === 0) return [] as { serviceId: string; deploy: Deploy }[]
-      const entries = await Promise.all(
-        serviceIds.slice(0, 20).map(async (serviceId) => {
-          const deploys = await get<Array<{ deploy: Deploy }>>(`/services/${serviceId}/deploys`, { limit: 1 })
-          return { serviceId, deploy: deploys[0]?.deploy }
-        }),
-      )
-      return entries
+    queryFn: async ({ signal }) => {
+      const results = await mapLimited(serviceIds, async serviceId => {
+        const deploys = await get<Array<{ deploy: Deploy }>>(`/services/${serviceId}/deploys`, { limit: 1 }, signal)
+        return { serviceId, deploy: deploys[0]?.deploy }
+      })
+      return { entries: results.flatMap(r => r.status === 'fulfilled' && r.value.deploy ? [{serviceId: r.value.serviceId, deploy: r.value.deploy}] : []), failed: results.filter(r => r.status === 'rejected').length }
     },
     enabled: serviceIds.length > 0,
   })
 
+  const latestDeploys = deployResult?.entries.slice().sort((a,b) => Date.parse(b.deploy.createdAt) - Date.parse(a.deploy.createdAt))
   const serviceList = services ?? []
   const liveCount = serviceList.filter((s) => s.service.suspended === 'not_suspended').length
   const failedCount = serviceList.filter((s) => s.service.suspended !== 'not_suspended').length
 
   const recentErrors = latestDeploys
-    ?.filter((e) => ['build_failed', 'update_failed'].includes(e.deploy?.status ?? ''))
+    ?.filter((e) => ['build_failed', 'update_failed', 'pre_deploy_failed'].includes(e.deploy?.status ?? ''))
     .slice(0, 5)
 
   return (
@@ -91,25 +89,27 @@ export default function Dashboard() {
       <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
         <StatCard
           label="Total Services"
-          value={serviceList.length}
+          value={services ? serviceList.length : '—'}
           icon={<Server size={14} />}
         />
         <StatCard
-          label="Live Services"
-          value={liveCount}
+          label="Not suspended"
+          value={services ? liveCount : '—'}
           icon={<Activity size={14} className="text-success" />}
         />
         <StatCard
-          label="Suspended / Failed"
-          value={failedCount}
+          label="Suspended"
+          value={services ? failedCount : '—'}
           icon={<Activity size={14} className="text-danger" />}
         />
       </div>
 
       <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
         <Card>
-          <h3 className="section-heading">Production</h3>
+          <h3 className="section-heading">Services</h3>
           <div className="mt-3 space-y-2">
+            {serviceError && <p role="alert" className="text-sm text-danger">{errorMessage(serviceError)} <button className="underline" onClick={() => void retryServices()}>Retry</button></p>}
+            {!servicesLoading && !serviceError && !serviceList.length && <p className="text-sm text-text-muted">No services found.</p>}
             {servicesLoading && <p className="text-sm text-text-muted">Loading...</p>}
             {serviceList.map(({ service }) => (
               <Link
@@ -120,11 +120,11 @@ export default function Dashboard() {
                 <div>
                   <p className="text-sm text-text-primary">{service.name}</p>
                   <p className="text-xs text-text-muted">
-                    {service.type} · {service.serviceDetails.region} · {service.serviceDetails.runtime}
+                    {service.type} · {service.serviceDetails?.region} · {service.serviceDetails?.runtime}
                   </p>
                 </div>
                 <StatusIndicator
-                  status={statusToStatus(service.suspended)}
+                  status={statusToStatus(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'}
                   size="sm"
                 />
               </Link>
@@ -135,7 +135,9 @@ export default function Dashboard() {
         <Card>
           <h3 className="section-heading">Latest Deployments</h3>
           <div className="mt-3 space-y-2">
-            {latestDeploys?.length === 0 && (
+            {deployLoading && <p className="text-sm text-text-muted">Loading latest deployments...</p>}
+            {(deployError || Boolean(deployResult?.failed)) && <p role="alert" className="text-sm text-danger">{deployError ? errorMessage(deployError) : `${deployResult?.failed} service deployment requests failed; results are partial.`} <button className="underline" onClick={() => void retryDeploys()}>Retry</button></p>}
+            {latestDeploys?.length === 0 && !deployResult?.failed && (
               <p className="text-sm text-text-muted">No deployments found.</p>
             )}
             {latestDeploys?.map(({ serviceId, deploy }) => (
