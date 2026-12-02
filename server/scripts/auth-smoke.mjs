@@ -82,6 +82,31 @@ try {
   const cookiePair = cookie.split(';')[0]
   assert.equal((await (await request('/api/auth/session', { headers: { Cookie: cookiePair } })).json()).authenticated, true)
 
+  // Authenticated upgrades must also validate the filters before contacting Render.
+  await new Promise((resolve, reject) => {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/api/render/logs/stream`, {
+      headers: { Origin: trustedOrigin, Cookie: cookiePair },
+    })
+    let failure
+    const timer = setTimeout(() => {
+      socket.terminate()
+      reject(new Error('Timed out waiting for invalid-filter rejection'))
+    }, 3000)
+    socket.once('message', data => {
+      try { failure = JSON.parse(data.toString()) }
+      catch (error) { clearTimeout(timer); socket.terminate(); reject(error) }
+    })
+    socket.once('error', error => { clearTimeout(timer); reject(error) })
+    socket.once('close', code => {
+      clearTimeout(timer)
+      try {
+        assert.equal(code, 1008)
+        assert.equal(failure?.code, 'INVALID_QUERY')
+        resolve()
+      } catch (error) { reject(error) }
+    })
+  })
+
   const logout = await request('/api/auth/logout', {
     method: 'POST', headers: { Cookie: cookiePair, Origin: trustedOrigin },
   })
