@@ -1,3 +1,4 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useRef } from 'react'
 import { get, createLogStreamUrl, getAllPages, errorMessage } from '../api'
@@ -345,9 +346,7 @@ export default function Logs() {
 
   return (
     <div className="page-container">
-      <div className="flex items-center justify-between">
-        <h2 className="page-title">Logs</h2>
-        <div className="flex items-center gap-2">
+      <PageHeader title="Log explorer" description="Inspect historical logs or follow a service in real time." actions={<div className="flex flex-wrap items-center gap-2">
           <Button
             variant={live ? 'danger' : 'primary'}
             size="sm"
@@ -367,13 +366,12 @@ export default function Logs() {
               </Button>
             </>
           )}
-        </div>
-      </div>
+        </div>} />
 
-      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-6">
-        <div className="md:col-span-2">
-          <label className="form-label">Service</label>
-          <Select value={resource} onChange={(e) => { setResource(e.target.value); setLogType(''); setLevel(''); setPageToken(null) }}>
+      <div className="card mt-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="xl:col-span-2">
+          <Select label="Service" value={resource} onChange={(e) => { setResource(e.target.value); setLogType(''); setLevel(''); setPageToken(null) }}>
             <option value="">{servicesLoading ? 'Loading services...' : 'Select a service'}</option>
             {services?.map(({ service }) => (
               <option key={service.id} value={service.id}>
@@ -383,8 +381,7 @@ export default function Logs() {
           </Select>
         </div>
         <div>
-          <label className="form-label">Type</label>
-          <Select value={logType} onChange={(e) => setLogType(e.target.value)}>
+          <Select label="Type" value={logType} onChange={(e) => setLogType(e.target.value)}>
             <option value="">All</option>
             {logTypes?.map((t) => (
               <option key={t} value={t}>{t}</option>
@@ -392,8 +389,7 @@ export default function Logs() {
           </Select>
         </div>
         <div>
-          <label className="form-label">Level</label>
-          <Select value={level} onChange={(e) => setLevel(e.target.value)}>
+          <Select label="Level" value={level} onChange={(e) => setLevel(e.target.value)}>
             <option value="">All</option>
             {logLevels?.map((l) => (
               <option key={l} value={l}>{l}</option>
@@ -401,15 +397,13 @@ export default function Logs() {
           </Select>
         </div>
         <div>
-          <label className="form-label">Direction</label>
-          <Select value={direction} disabled={live} onChange={(e) => setDirection(e.target.value as 'backward' | 'forward')}>
+          <Select label="Direction" value={direction} disabled={live} onChange={(e) => setDirection(e.target.value as 'backward' | 'forward')}>
             <option value="backward">Newest first</option>
             <option value="forward">Oldest first</option>
           </Select>
         </div>
         <div>
-          <label className="form-label">Time range</label>
-          <Select value={rangePreset} disabled={live} onChange={(e) => handlePresetChange(e.target.value as RangePreset)}>
+          <Select label="Time range" value={rangePreset} disabled={live} onChange={(e) => handlePresetChange(e.target.value as RangePreset)}>
             {RANGE_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
@@ -419,8 +413,8 @@ export default function Logs() {
 
       <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
-          <label className="form-label">Start time</label>
-          <input
+          <label htmlFor="logs-start" className="form-label">Start time</label>
+          <input id="logs-start"
             type="text"
             value={startTime}
             disabled={live}
@@ -430,8 +424,8 @@ export default function Logs() {
           />
         </div>
         <div>
-          <label className="form-label">End time</label>
-          <input
+          <label htmlFor="logs-end" className="form-label">End time</label>
+          <input id="logs-end"
             type="text"
             value={endTime}
             disabled={live}
@@ -446,13 +440,14 @@ export default function Logs() {
         <label className="form-label" htmlFor="log-search">Search log text</label>
         <input id="log-search" className="form-input" value={text} onChange={e => { setText(e.target.value); setPageToken(null) }} placeholder="Filter by log text" />
       </div>
+      </div>
       {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)} <button onClick={() => void retryServices()} className="underline">Retry services</button></p>}
       {!valid && !live && <p role="alert" className="mt-3 text-sm text-danger">Enter valid ISO timestamps with timezone, in chronological order.</p>}
       {historyError && !live && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(historyError)}</p>}
-      {live && <div className="mt-3 flex items-center gap-3 text-sm"><span role="status">{paused ? 'Paused (incoming logs buffered)' : streamStatus}</span><Button size="sm" variant="secondary" onClick={() => setReconnectKey(n => n + 1)}>Reconnect</Button></div>}
+      {live && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><span role="status">{paused ? 'Paused (incoming logs buffered)' : streamStatus}</span><Button size="sm" variant="secondary" onClick={() => setReconnectKey(n => n + 1)}>Reconnect</Button></div>}
       {live && streamError && <p role="alert" className="mt-2 text-sm text-danger">{streamError}</p>}
       {!live && (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button onClick={() => { if (pageToken) setPageToken(null); else void refetch() }} disabled={!resource || !valid || isFetching} size="sm">Refresh</Button>
           {hasMore && (logsData?.nextStartTime || logsData?.nextEndTime) && (
             <Button variant="secondary" size="sm" onClick={() => setPageToken({ startTime: logsData.nextStartTime, endTime: logsData.nextEndTime })}>
@@ -468,12 +463,13 @@ export default function Logs() {
         </div>
       )}
 
+      <div className="mt-6 flex flex-wrap justify-between gap-2 text-xs text-text-muted"><span>{live ? 'Live stream' : 'Historical results'}</span><span>{logs.length} entries</span></div>
       <div
         id="log-container"
         onScroll={handleScroll}
-        className="mt-4 h-[600px] overflow-y-auto rounded-lg border border-border bg-surface font-mono scrollbar-thin"
+        className="mt-2 h-[min(65vh,680px)] min-h-[320px] overflow-auto rounded-xl border border-border bg-surface font-mono scrollbar-thin"
       >
-        <div className="sticky top-0 z-10 flex gap-5 border-b border-border bg-surface/95 px-4 py-2 text-[10px] font-medium uppercase tracking-wider text-text-muted backdrop-blur">
+        <div className="sticky top-0 z-10 hidden gap-5 sm:flex border-b border-border bg-surface/95 px-4 py-2 text-[10px] font-medium uppercase tracking-wider text-text-muted backdrop-blur">
           <span className="w-20 shrink-0">Time</span>
           <span className="w-10 shrink-0">Level</span>
           <span className="w-28 shrink-0 ml-5">Type</span>
@@ -490,13 +486,13 @@ export default function Logs() {
               const levelLabel = log.labels.find((l) => l.name === 'level')?.value ?? 'info'
               const time = new Date(log.timestamp).toLocaleTimeString()
               return (
-                <div key={log.id} className="log-row gap-5">
-                  <span className="w-20 shrink-0 text-text-muted">{time}</span>
-                  <span className="w-10 shrink-0">
+                <div key={log.id} className="log-row grid grid-cols-[auto_auto_1fr] items-start gap-2 sm:flex sm:gap-5">
+                  <span className="shrink-0 text-text-muted sm:w-20">{time}</span>
+                  <span className="shrink-0 sm:w-10">
                     <Badge variant={levelBadgeVariant(levelLabel)} size="sm" dot>{levelLabel.toUpperCase().slice(0, 5)}</Badge>
                   </span>
-                  <span className="w-28 shrink-0 ml-5">{logTypeLabel(log)}</span>
-                  <span className="flex-1 break-all text-text-secondary">{highlight(log.message)}</span>
+                  <span className="min-w-0 shrink-0 sm:ml-5 sm:w-28">{logTypeLabel(log)}</span>
+                  <span className="col-span-full min-w-0 flex-1 whitespace-pre-wrap break-all text-text-secondary">{highlight(log.message)}</span>
                 </div>
               )
             })}
