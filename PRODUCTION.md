@@ -26,6 +26,20 @@ Environment (set before building):
 
 Do not set PORT manually. For an existing backend service, change its root directory/build/start commands and environment, redeploy, and open its HTTPS URL directly. Keep the existing separate frontend until the new deployment is verified; you may then retire it yourself. Do not expose secrets in VITE_* variables.
 
+## Existing two Web Services: same-origin proxy (migration option)
+
+When retaining the existing frontend Web Service that starts with `npm run preview`, configure its runtime proxy to the backend. The browser uses only the frontend origin. This avoids third-party cookies without changing either service's root directory or build/start commands. Vite preview is a transitional compatibility option, not the recommended long-term production server.
+
+Backend environment: `SERVE_CLIENT=false`, `NODE_ENV=production`, `COOKIE_SAME_SITE=lax`, `ALLOWED_ORIGINS` equal to the exact frontend HTTPS URL. Preserve the existing `ADMIN_PASSWORD_HASH` and `RENDER_API_KEY`.
+
+Frontend environment:
+- `BACKEND_PROXY_TARGET`: backend HTTPS origin (no API path).
+- `VITE_API_URL=/api/render`
+- `VITE_WS_URL=/api/render/logs/stream`
+- `VITE_APP_ENV=production`
+
+Rebuild and deploy the frontend. Open the frontend URL; its HTTP and WebSocket API requests are forwarded to the backend, preserving the browser Origin and host-only HttpOnly cookies. The backend continues to authenticate every protected endpoint and WebSocket upgrade. This configuration is not applicable to a Render Static Site.
+
 ## Alternative: separate frontend and backend
 
 Backend root directory: server; build `npm ci --include=dev && npm run build`; start `npm start`. Set SERVE_CLIENT=false, NODE_ENV=production, RENDER_API_KEY, ADMIN_PASSWORD_HASH and ALLOWED_ORIGINS to the exact frontend HTTPS origin. For cross-site requests set COOKIE_SAME_SITE=none (Secure is automatic in production). Browser third-party cookie restrictions may still block the session; use the same-origin deployment instead.
