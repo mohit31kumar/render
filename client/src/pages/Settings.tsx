@@ -33,7 +33,7 @@ export default function Settings() {
         <h3 className="section-heading">API connection</h3>
         <div className="mt-2 flex items-center gap-2 text-sm">
           <StatusIndicator status={status?.connected ? 'live' : status ? 'failed' : 'unknown'}
-            label={loading ? 'Checking...' : status?.connected ? 'Connected' : 'Disconnected'} size="md" />
+            label={loading ? 'Checking...' : status?.connected ? 'Connected' : status ? 'Disconnected' : 'Not checked'} size="md" />
         </div>
         {status?.message && <p role="alert" className="mt-2 text-xs text-danger">{status.message}</p>}
         <p className="mt-4 text-sm text-text-muted">
