@@ -1,3 +1,4 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { get, getAllPages, mapLimited, errorMessage } from '../api'
@@ -81,12 +82,9 @@ export default function Dashboard() {
 
   return (
     <div className="page-container">
-      <div>
-        <h2 className="page-title">Dashboard</h2>
-        <p className="page-subtitle">Overview of your Render infrastructure</p>
-      </div>
+      <PageHeader title="Infrastructure overview" description="Monitor your Render services, deployments and recent failures." actions={<button type="button" className="btn-secondary" onClick={() => { void retryServices(); if (serviceIds.length) void retryDeploys() }}>Refresh overview</button>} />
 
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Services"
           value={services ? serviceList.length : '—'}
@@ -102,29 +100,30 @@ export default function Dashboard() {
           value={services ? failedCount : '—'}
           icon={<Activity size={14} className="text-danger" />}
         />
+        <StatCard label="Latest deploy failures" value={deployResult ? (latestDeploys ?? []).filter(entry => ['build_failed','update_failed','pre_deploy_failed'].includes(entry.deploy.status)).length : '—'} icon={<Rocket size={14} className="text-danger" />} trend={deployResult?.failed ? 'Partial data' : undefined} />
       </div>
 
-      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card>
-          <h3 className="section-heading">Services</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="section-heading">Services</h3><Link to="/services" className="text-sm font-medium text-primary hover:underline">All services</Link></div>
           <div className="mt-3 space-y-2">
             {serviceError && <p role="alert" className="text-sm text-danger">{errorMessage(serviceError)} <button className="underline" onClick={() => void retryServices()}>Retry</button></p>}
-            {!servicesLoading && !serviceError && !serviceList.length && <p className="text-sm text-text-muted">No services found.</p>}
-            {servicesLoading && <p className="text-sm text-text-muted">Loading...</p>}
-            {serviceList.map(({ service }) => (
+            {!servicesLoading && !serviceError && !serviceList.length && <EmptyState title="No services found" />}
+            {servicesLoading && <LoadingState title="Loading services..." />}
+            {serviceList.slice(0, 6).map(({ service }) => (
               <Link
                 key={service.id}
                 to={`/services/${service.id}`}
-                className="list-row-interactive"
+                className="list-row-interactive gap-3"
               >
-                <div>
-                  <p className="text-sm text-text-primary">{service.name}</p>
+                <div className="min-w-0">
+                  <p className="break-words text-sm font-medium text-text-primary">{service.name}</p>
                   <p className="text-xs text-text-muted">
                     {service.type} · {service.serviceDetails?.region} · {service.serviceDetails?.runtime}
                   </p>
                 </div>
                 <StatusIndicator
-                  status={statusToStatus(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'}
+                  className="shrink-0" status={statusToStatus(service.suspended)} label={service.suspended === 'not_suspended' ? 'Not suspended' : 'Suspended'}
                   size="sm"
                 />
               </Link>
@@ -133,14 +132,14 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <h3 className="section-heading">Latest Deployments</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="section-heading">Latest deployments</h3><Link to="/deployments" className="text-sm font-medium text-primary hover:underline">Deployment history</Link></div>
           <div className="mt-3 space-y-2">
-            {deployLoading && <p className="text-sm text-text-muted">Loading latest deployments...</p>}
+            {deployLoading && <LoadingState title="Loading deployments..." />}
             {(deployError || Boolean(deployResult?.failed)) && <p role="alert" className="text-sm text-danger">{deployError ? errorMessage(deployError) : `${deployResult?.failed} service deployment requests failed; results are partial.`} <button className="underline" onClick={() => void retryDeploys()}>Retry</button></p>}
             {latestDeploys?.length === 0 && !deployResult?.failed && (
-              <p className="text-sm text-text-muted">No deployments found.</p>
+              <EmptyState title="No deployments found" />
             )}
-            {latestDeploys?.map(({ serviceId, deploy }) => (
+            {latestDeploys?.slice(0, 6).map(({ serviceId, deploy }) => (
               <Link
                 key={`${serviceId}-${deploy?.id}`}
                 to={`/deployments/${deploy?.id}?serviceId=${serviceId}`}
@@ -168,7 +167,7 @@ export default function Dashboard() {
 
       {recentErrors && recentErrors.length > 0 && (
         <div className="mt-10">
-          <h3 className="section-heading">Recent Errors</h3>
+          <h3 className="section-heading">Recent deployment failures</h3>
           <div className="mt-3 space-y-2">
             {recentErrors.map(({ serviceId, deploy }) => (
               <Link

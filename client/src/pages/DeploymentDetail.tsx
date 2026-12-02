@@ -1,3 +1,4 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useParams, Link, useSearchParams } from 'react-router-dom'
@@ -186,8 +187,8 @@ export default function DeploymentDetail() {
     )
   }
 
-  if (isLoading) return <div className="page-container text-sm text-text-muted">Loading deployment...</div>
-  if (error) return <div className="page-container text-sm text-danger">Failed to load deployment: {(error as Error).message}</div>
+  if (isLoading) return <div className="page-container"><LoadingState title="Loading deployment..." /></div>
+  if (error) return <div className="page-container"><ErrorState description={errorMessage(error)} action={<Link to="/deployments" className="btn-secondary">Deployments</Link>} /></div>
   if (!deploy) return <div className="page-container text-sm text-danger">Deployment not found</div>
 
   const tabs: { key: Tab; label: string }[] = [
@@ -199,19 +200,19 @@ export default function DeploymentDetail() {
   ]
 
   const renderLogs = (logs: LogsResponse | undefined, loading: boolean, error: unknown) => {
-    if (loading) return <p className="text-sm text-text-muted">Loading logs...</p>
+    if (loading) return <LoadingState title="Loading logs..." />
     if (error) return <p role="alert" className="text-sm text-danger">{errorMessage(error)}</p>
     const entries = parseLogEntries(logs?.logs)
-    if (!entries.length) return <p className="text-sm text-text-muted">No logs found.</p>
+    if (!entries.length) return <EmptyState title="No logs found" />
     return (
       <div className="space-y-1">
         {entries.map((log) => {
           const time = new Date(log.timestamp).toLocaleTimeString()
           return (
-            <div key={log.id} className="log-row">
+            <div key={log.id} className="log-row grid grid-cols-[auto_1fr] gap-2 sm:flex">
               <span className="w-20 shrink-0 text-text-muted">{time}</span>
               <span className="w-10 shrink-0 text-text-muted">{log.labels.find((l) => l.name === 'level')?.value?.toUpperCase().slice(0, 5) ?? 'INFO'}</span>
-              <span className="flex-1 break-all text-text-secondary">{highlight(log.message)}</span>
+              <span className="col-span-full min-w-0 flex-1 whitespace-pre-wrap break-all text-text-secondary">{highlight(log.message)}</span>
             </div>
           )
         })}
@@ -220,9 +221,9 @@ export default function DeploymentDetail() {
   }
 
   const renderEvents = () => {
-    if (eventsLoading) return <p className="text-sm text-text-muted">Loading events...</p>
+    if (eventsLoading) return <LoadingState title="Loading events..." />
     if (eventsError) return <p role="alert" className="text-sm text-danger">{errorMessage(eventsError)}</p>
-    if (!events?.length) return <p className="text-sm text-text-muted">No events found.</p>
+    if (!events?.length) return <EmptyState title="No events found" />
     return (
       <div className="space-y-2">
         {events.map(({ event }) => (
@@ -245,35 +246,27 @@ export default function DeploymentDetail() {
 
   return (
     <div className="page-container">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="page-title">{deploymentName}</h2>
-          <p className="page-subtitle">
-            Deployment #{deploy.id} · Status: {formatStatus(deploy.status)} · Trigger: {deploy.trigger}
-          </p>
-        </div>
-        <StatusIndicator status={ds.status} label={ds.label} size="md" />
-      </div>
-
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+      <Link to="/deployments" className="mb-3 inline-block text-sm text-primary hover:underline">← Deployments</Link>
+      <PageHeader title={deploymentName} description={`Deployment #${deploy.id} · ${formatStatus(deploy.status)} · ${deploy.trigger}`} actions={<StatusIndicator status={ds.status} label={ds.label} size="md" />} />
+      <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card>
-          <h3 className="label text-text-muted">Timing</h3>
-          <div className="mt-2 space-y-1 text-xs text-text-secondary">
+          <h3 className="text-sm font-semibold text-text-primary">Timing</h3>
+          <div className="mt-3 space-y-2 break-words text-sm text-text-secondary">
             <p>Started: {deploy.startedAt ? new Date(deploy.startedAt).toLocaleString() : '—'}</p>
             <p>Finished: {deploy.finishedAt ? new Date(deploy.finishedAt).toLocaleString() : '—'}</p>
             <p>Duration: {formatDuration(deploy.startedAt, deploy.finishedAt)}</p>
           </div>
         </Card>
         <Card>
-          <h3 className="label text-text-muted">Commit</h3>
-          <div className="mt-2 space-y-1 text-xs text-text-secondary">
+          <h3 className="text-sm font-semibold text-text-primary">Commit</h3>
+          <div className="mt-3 space-y-2 break-words text-sm text-text-secondary">
             <p>SHA: {deploy.commit?.id ?? '—'}</p>
             <p>Message: {deploy.commit?.message ?? '—'}</p>
             <p>Created: {deploy.commit?.createdAt ? new Date(deploy.commit.createdAt).toLocaleString() : '—'}</p>
           </div>
         </Card>
         <Card>
-          <h3 className="label text-text-muted">Service</h3>
+          <h3 className="text-sm font-semibold text-text-primary">Service</h3>
           <div className="mt-2 space-y-1 text-xs">
             {service ? (
               <Link to={`/services/${service.id}`} className="text-info hover:underline">
@@ -290,7 +283,7 @@ export default function DeploymentDetail() {
         </Card>
       </div>
 
-      <div className="mt-8">
+      <Card className="mt-8">
         <Tabs
           tabs={tabs.map((t) => ({ key: t.key, label: t.label }))}
           activeKey={activeTab}
@@ -299,7 +292,7 @@ export default function DeploymentDetail() {
         <div className="py-6">
           {activeTab === 'overview' && (
             <p className="text-sm text-text-muted">
-              Deployment overview. Logs and events can be viewed from the service page or via the Logs section.
+              Select a log or event tab to inspect this deployment. Log results are service-level entries filtered to the deployment time window.
             </p>
           )}
           {activeTab === 'build' && renderLogs(buildLogs, buildLoading, buildError)}
@@ -307,7 +300,7 @@ export default function DeploymentDetail() {
           {activeTab === 'request' && renderLogs(requestLogs, requestLoading, requestError)}
           {activeTab === 'events' && renderEvents()}
         </div>
-      </div>
+      </Card>
     </div>
   )
 }

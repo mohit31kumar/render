@@ -1,3 +1,4 @@
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/ui/States'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { get, getAllPages, errorMessage } from '../api'
@@ -74,11 +75,10 @@ export default function Metrics() {
 
   return (
     <div className="page-container">
-      <h2 className="page-title">Metrics</h2>
-      <p className="page-subtitle">View resource metrics over time</p>
+      <PageHeader title="Metrics explorer" description="Explore historical resource utilization and performance." />
 
-      <div className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-6">
-        <div className="md:col-span-2">
+      <Card className="mt-6"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="xl:col-span-2">
           <Select label="Service / Resource" value={resource} onChange={(e) => setResource(e.target.value)}>
             <option value="">Select a service</option>
             {services?.map(({ service }) => (
@@ -96,8 +96,8 @@ export default function Metrics() {
           </Select>
         </div>
         <div>
-          <label className="form-label">Start time</label>
-          <input
+          <label htmlFor="metric-start" className="form-label">Start time</label>
+          <input id="metric-start"
             type="text"
             value={startTime}
             onChange={(e) => setStartTime(e.target.value)}
@@ -106,8 +106,8 @@ export default function Metrics() {
           />
         </div>
         <div>
-          <label className="form-label">End time</label>
-          <input
+          <label htmlFor="metric-end" className="form-label">End time</label>
+          <input id="metric-end"
             type="text"
             value={endTime}
             onChange={(e) => setEndTime(e.target.value)}
@@ -116,8 +116,8 @@ export default function Metrics() {
           />
         </div>
         <div>
-          <label className="form-label">Resolution (s)</label>
-          <input
+          <label htmlFor="metric-resolution" className="form-label">Resolution (s)</label>
+          <input id="metric-resolution"
             type="number"
             value={resolution}
             onChange={(e) => setResolution(e.target.value)}
@@ -128,14 +128,16 @@ export default function Metrics() {
       </div>
 
       <div className="mt-4">
-        <Button onClick={loadMetrics} disabled={!valid || isLoading} size="sm">Load Metrics</Button>
+        <Button onClick={loadMetrics} disabled={!valid} loading={isLoading}>Load Metrics</Button>
       </div>
 
+      </Card>
       {serviceError && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(serviceError)}</p>}
       {!valid && <p className="mt-2 text-sm text-text-muted">Select a service and use valid timestamps (including timezone), with resolution at least 30 seconds.</p>}
       {error && <p role="alert" className="mt-3 text-sm text-danger">{errorMessage(error)}</p>}
-      {isLoading && <p className="mt-4 text-sm text-text-muted">Loading metrics...</p>}
+      {isLoading && <LoadingState className="mt-6" title="Loading metrics..." />}
 
+      {!isLoading && !metricData && !error && <EmptyState className="mt-6" title="Ready to explore metrics" description="Choose a service and metric, then load the chart." />}
       {!isLoading && metricData && (
         <Card className="mt-6">
           <div className="mb-4 flex items-center gap-2">
@@ -145,9 +147,9 @@ export default function Metrics() {
             </h3>
           </div>
           {chartData.length === 0 ? (
-            <p className="text-sm text-text-muted">No data available for the selected time range.</p>
+            <EmptyState title="No data in this range" description="Try another range or metric." />
           ) : (
-            <div className="h-80 w-full">
+            <div className="h-[320px] w-full min-w-0 sm:h-[400px]">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--border))" />

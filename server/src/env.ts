@@ -7,6 +7,8 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? (nodeEnv === 'production'
   .split(',').map((s) => s.trim().replace(/\/$/, '')).filter(Boolean)
 
 export const env = {
+  serveClient: process.env.SERVE_CLIENT === 'true',
+  clientDistDir: process.env.CLIENT_DIST_DIR,
   renderTimeoutMs: Number(process.env.RENDER_TIMEOUT_MS ?? 15000),
   defaultOwnerId: process.env.RENDER_OWNER_ID?.trim() || undefined,
   port: Number(process.env.PORT ?? 3001),
@@ -14,6 +16,6 @@ export const env = {
   nodeEnv,
   adminPasswordHash: process.env.ADMIN_PASSWORD_HASH ?? '',
   allowedOrigins,
-  cookieSameSite: (process.env.COOKIE_SAME_SITE === 'none' ? 'None' : 'Lax') as 'None' | 'Lax',
+  cookieSameSite: (process.env.COOKIE_SAME_SITE?.trim().toLowerCase() === 'none' ? 'None' : 'Lax') as 'None' | 'Lax',
   secureCookies: nodeEnv === 'production',
 }

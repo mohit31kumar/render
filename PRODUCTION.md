@@ -1,130 +1,43 @@
-# Render Control Center — Production Setup
+# Render Monitor — Production deployment
 
-## Backend
+## Recommended: one Render Web Service (same origin)
 
-### Render service type
-- **Web Service**
-- **Runtime**: Node
-- **Build Command**: `npm install && npm run build`
-- **Start Command**: `node dist/index.js`
-- **Plan**: Starter or higher
+This avoids third-party cookie blocking and preserves HTTP-only authentication, including WebSockets. The frontend and backend are built from this repository and served at one HTTPS hostname.
 
-### Required environment variables
-| Name | Value |
-|------|-------|
-| `RENDER_API_KEY` | Your Render API key from dashboard.render.com/u/settings |
-| `NODE_ENV` | `production` |
-| `PORT` | Automatically set by Render |
+| Render setting | Value |
+| --- | --- |
+| Root Directory | Leave blank (repository root) |
+| Build Command | `cd client && npm ci --include=dev && npm run build && cd ../server && npm ci --include=dev && npm run build` |
+| Start Command | `node server/dist/index.js` |
+| Health Check Path | `/health` |
 
-### Notes
-- Do NOT set `PORT` manually unless you have a reason; Render injects it.
-- `RENDER_API_KEY` must be set in the Render dashboard under **Environment**.
-- The backend listens on the port Render provides and proxies all Render API calls.
+Environment (set before building):
 
----
+| Variable | Value |
+| --- | --- |
+| NODE_ENV | production |
+| SERVE_CLIENT | true |
+| RENDER_API_KEY | Existing server-only API key |
+| ADMIN_PASSWORD_HASH | Existing server-only scrypt hash |
+| ALLOWED_ORIGINS | Exact HTTPS URL of this web service |
+| COOKIE_SAME_SITE | lax |
+| VITE_API_URL | /api/render |
+| VITE_WS_URL | /api/render/logs/stream |
 
-## Frontend
+Do not set PORT manually. For an existing backend service, change its root directory/build/start commands and environment, redeploy, and open its HTTPS URL directly. Keep the existing separate frontend until the new deployment is verified; you may then retire it yourself. Do not expose secrets in VITE_* variables.
 
-### Render service type
-- **Static Site** (recommended)
-  - **Build Command**: `cd client && npm install && npm run build`
-  - **Publish Directory**: `client/dist`
-  - No start command needed.
+## Alternative: separate frontend and backend
 
-### OR
+Backend root directory: server; build `npm ci --include=dev && npm run build`; start `npm start`. Set SERVE_CLIENT=false, NODE_ENV=production, RENDER_API_KEY, ADMIN_PASSWORD_HASH and ALLOWED_ORIGINS to the exact frontend HTTPS origin. For cross-site requests set COOKIE_SAME_SITE=none (Secure is automatic in production). Browser third-party cookie restrictions may still block the session; use the same-origin deployment instead.
 
-### Render service type
-- **Web Service**
-  - **Runtime**: Node
-  - **Build Command**: `cd client && npm install && npm run build`
-  - **Start Command**: `npm run preview`
-  - **Plan**: Starter or higher
-
-### Required environment variables
-| Name | Value |
-|------|-------|
-| `VITE_API_URL` | `https://<your-backend-service>.onrender.com/api/render` |
-| `VITE_WS_URL` | `https://<your-backend-service>.onrender.com` |
-| `VITE_APP_ENV` | `production` |
-
-### Notes
-- For static sites, Render exposes `VITE_*` variables at build time.
-- For web services, Render exposes them at runtime; Vite embeds them during build.
-- Replace `<your-backend-service>` with your actual backend Render hostname.
-- Do NOT include a trailing slash.
-
----
-
-## Example production URLs
-
-```
-Backend:  https://render-backend-abc1.onrender.com
-Frontend: https://render-frontend-xyz2.onrender.com
-```
-
-Frontend API config:
-```
-VITE_API_URL=https://render-backend-abc1.onrender.com/api/render
-VITE_WS_URL=https://render-backend-abc1.onrender.com
-```
-
----
+Frontend static site root directory: client; build `npm ci --include=dev && npm run build`; publish directory dist. Configure SPA rewrite /* to /index.html. Set VITE_API_URL to the full backend HTTPS URL plus /api/render and VITE_WS_URL to the backend WSS URL plus /api/render/logs/stream. Rebuild after editing VITE_* variables.
 
 ## Verification
+- GET /health returns {"status":"ok"}.
+- Anonymous GET /api/render/services returns 401, and unknown API URLs return 404.
+- Open the deployed UI, sign in, reload, check API status and test a live log subscription. Sign out and verify protected endpoints reject the expired session.
+- In DevTools, inspect Network login and session requests. Check cookie rejection reasons; never copy or share the cookie value, password, password hash or API key.
+- Keep sessions on one backend instance; a restart invalidates in-memory sessions.
+- See [security setup](docs/SECURITY-SETUP.md) and [backend reliability](docs/BACKEND-RELIABILITY.md).
 
-1. Backend health:
-   ```
-   curl https://<backend>/health
-   ```
-   Expected: `{"status":"ok"}`
-
-2. Backend connection:
-   ```
-   curl https://<backend>/api/render/connection/status
-   ```
-   Expected: `{"connected":true}`
-
-3. Frontend:
-   Open `https://<frontend>/` and confirm the dashboard loads without proxy errors.
-
----
-
-## Security
-
-- `RENDER_API_KEY` is server-side only. Never expose it to the frontend.
-- All `/api/render/*` requests from the browser go through your backend.
-- The browser never calls `https://api.render.com` directly.
-
----
-
-## Free-Tier Keep-Alive
-
-Render suspends free-tier web services after a period of inactivity. The GitHub Actions workflow pings the backend `/health` endpoint every 5 minutes. If the frontend is deployed as a Render **Web Service**, the same workflow can also ping its homepage. A Render **Static Site** does not need a keep-alive ping.
-
-### Setup
-
-1. Ensure the workflow file exists at `.github/workflows/render-keep-alive.yml`.
-2. In your GitHub repository, go to **Settings → Secrets and variables → Actions**.
-3. Create a repository secret named `RENDER_URL` and set it to your backend Render service URL (e.g. `https://render-backend-abc1.onrender.com`). Do not include a trailing slash.
-4. If your frontend is deployed as a Render Web Service, create another repository secret named `FRONTEND_URL` and set it to the frontend service URL (e.g. `https://render-frontend-xyz2.onrender.com`), without a trailing slash. If this secret is omitted, the workflow skips the frontend ping.
-
-### How it works
-
-- The workflow runs on a 5-minute schedule via cron (`*/5 * * * *`).
-- It pings `RENDER_URL/health`; the unauthenticated `/health` endpoint returns immediately with no database or session overhead.
-- When `FRONTEND_URL` is configured, it also pings the frontend homepage (`FRONTEND_URL/`).
-- It also supports manual runs from the GitHub Actions tab. GitHub may delay scheduled runs, so the five-minute interval is best-effort.
-
-### Verification
-
-1. Open the **Actions** tab in your GitHub repository.
-2. Confirm the `Render Keep-Alive` workflow appears and runs successfully. The logs show whether the frontend ping ran or was skipped.
-3. After 15+ minutes of no other traffic, verify the backend is responsive:
-   ```
-   curl https://<backend>/health
-   ```
-4. If the frontend is a Web Service, verify its homepage is also responsive:
-   ```
-   curl -I https://<frontend>/
-   ```
-
+The keep-alive workflow can ping the existing RENDER_URL secret plus /health. FRONTEND_URL is optional for a separate frontend web service; remove it if you retire that service.

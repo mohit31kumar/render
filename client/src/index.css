@@ -333,3 +333,7 @@ h3.card { padding: 0; border: 0; background: transparent; box-shadow: none; bord
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Responsive data views keep long identifiers and log messages within the viewport. */
+.list-row-interactive { min-width: 0; }
+.page-container { overflow-wrap: anywhere; }

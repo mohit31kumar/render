@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
     await authRequest('/login', { method: 'POST', body: JSON.stringify({ password }) })
     const session = await authRequest<{ authenticated: boolean }>('/session')
-    if (!session.authenticated) throw new Error('Your browser did not retain the session cookie. Check cookie settings and backend origin.')
+    if (!session.authenticated) throw new Error('Password accepted, but the session is unavailable. Use the same-origin deployment URL, or verify HTTPS, COOKIE_SAME_SITE=none and browser third-party cookie settings for separate services.')
     queryClient.clear()
     setAuthenticated(true)
     setLoading(false)
