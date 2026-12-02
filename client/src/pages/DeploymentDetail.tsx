@@ -228,7 +228,25 @@ export default function DeploymentDetail() {
       <div className="space-y-2">
         {events.map(({ event }) => (
           <Card key={event.id} variant="elevated">
-            <Link to="/deployments" className="mb-3 inline-block text-sm text-primary hover:underline">← Deployments</Link>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-text-primary">{event.type}</span>
+              <span className="text-xs text-text-muted">{new Date(event.timestamp).toLocaleString()}</span>
+            </div>
+            <pre className="mt-2 overflow-x-auto text-xs text-text-secondary">
+              {JSON.stringify(event.details, null, 2)}
+            </pre>
+          </Card>
+        ))}
+      </div>
+    )
+  }
+
+  const deployStatus = deployStatusConfig[deploy.status]
+  const ds = deployStatus ?? { status: 'unknown' as Status, label: formatStatus(deploy.status) }
+
+  return (
+    <div className="page-container">
+      <Link to="/deployments" className="mb-3 inline-block text-sm text-primary hover:underline">← Deployments</Link>
       <PageHeader title={deploymentName} description={`Deployment #${deploy.id} · ${formatStatus(deploy.status)} · ${deploy.trigger}`} actions={<StatusIndicator status={ds.status} label={ds.label} size="md" />} />
       <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
         <Card>
