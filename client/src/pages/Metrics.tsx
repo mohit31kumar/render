@@ -18,7 +18,7 @@ function toChartData(series: MetricSeries[] | undefined) {
   if (!series?.length) return []
   const map = new Map<number, { timestamp: number; [key: string]: number | string }>()
   series.forEach((s, idx) => {
-    const label = ((s.labels ?? []).map((l) => l.value).join('-') || `series-${idx + 1}`) + (s.unit ? ` (${s.unit})` : '')
+    const label = ((s.labels ?? []).map((l) => l.value).join('-') || `series-${idx + 1}`) + (s.unit ? ` (${s.unit})` : '');
     (s.values ?? []).forEach((v) => {
       const key = Date.parse(v.timestamp)
       if (!Number.isFinite(key) || !Number.isFinite(v.value)) return
