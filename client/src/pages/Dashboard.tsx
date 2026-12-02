@@ -84,7 +84,7 @@ export default function Dashboard() {
     <div className="page-container">
       <PageHeader title="Infrastructure overview" description="Monitor your Render services, deployments and recent failures." actions={<button type="button" className="btn-secondary" onClick={() => { void retryServices(); if (serviceIds.length) void retryDeploys() }}>Refresh overview</button>} />
 
-      <div className="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="mt-6 grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Services"
           value={services ? serviceList.length : '—'}
@@ -114,9 +114,9 @@ export default function Dashboard() {
               <Link
                 key={service.id}
                 to={`/services/${service.id}`}
-                className="list-row-interactive"
+                className="list-row-interactive gap-3"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="break-words text-sm font-medium text-text-primary">{service.name}</p>
                   <p className="text-xs text-text-muted">
                     {service.type} · {service.serviceDetails?.region} · {service.serviceDetails?.runtime}
