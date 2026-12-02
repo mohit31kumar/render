@@ -4,13 +4,17 @@ import cors from 'cors'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createServer } from 'node:http'
 import { env } from './env.js'
-import { router } from './routes.js'
+import { router, resolveLogQuery } from './routes.js'
+import { appendQuery, assertRenderConfig } from './renderApi.js'
+import { asApiError, errorHandler } from './errors.js'
+import type { Input } from './validation.js'
 import {
   assertAuthConfig, authRouter, getSession, isTrustedOrigin,
   registerSessionSocket, requireAdmin, requireTrustedMutationOrigin,
 } from './auth.js'
 
 assertAuthConfig()
+assertRenderConfig()
 if (env.nodeEnv === 'production' && env.allowedOrigins.length === 0) {
   throw new Error('Set ALLOWED_ORIGINS for the production frontend')
 }
@@ -29,23 +33,16 @@ app.use('/health', (_req, res) => res.json({ status: 'ok' }))
 app.use('/api/auth', requireTrustedMutationOrigin, authRouter)
 app.use('/api/render', requireAdmin, router)
 
-// Express 4 does not automatically forward rejected async handlers; Phase 03
-// will normalize those handlers. Avoid leaking internal errors in production.
-app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
-  console.error('Request failed:', err)
-  const status = typeof err.status === 'number' && err.status >= 400 && err.status < 500 ? err.status : 500
-  res.status(status).json({
-    message: status === 500 && env.nodeEnv === 'production' ? 'Internal server error' : (err.message ?? 'Internal server error'),
-    ...(env.nodeEnv === 'development' ? { stack: err.stack } : {}),
-  })
-})
+app.use(errorHandler)
 
 const server = createServer(app)
-const wss = new WebSocketServer({ noServer: true })
+const wss = new WebSocketServer({ noServer: true, maxPayload: 8192 })
 
 // Reject unauthenticated upgrades *before* establishing the browser WebSocket.
 server.on('upgrade', (req, socket, head) => {
-  const pathname = new URL(req.url ?? '/', 'http://localhost').pathname
+  let pathname: string
+  try { pathname = new URL(req.url ?? '/', 'http://localhost').pathname }
+  catch { socket.destroy(); return }
   if (pathname !== '/api/render/logs/stream') {
     socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
     socket.destroy()
@@ -82,33 +79,43 @@ wss.on('connection', (ws: WebSocket, req) => {
   void (async () => {
     try {
       const url = new URL(req.url ?? '/', 'http://localhost')
-      const queryString = new URLSearchParams(url.searchParams)
-      if (!env.renderApiKey) {
-        ws.close(1011, 'Render API not configured')
+      const input: Input = Object.create(null)
+      for (const key of new Set(url.searchParams.keys())) {
+        const values = url.searchParams.getAll(key)
+        input[key] = values.length === 1 ? values[0] : values
+      }
+      const filters = await resolveLogQuery(input)
+      // Session may have ended while the workspace lookup was in flight.
+      if (ws.readyState !== WebSocket.OPEN || !getSession(req.headers.cookie)) {
+        ws.close(1008, 'Session ended')
         return
       }
-      // Phase 03/04 will finalize workspace selection and log filter contracts.
-      const upstream = `wss://api.render.com/v1/logs/subscribe?${queryString.toString()}`
-      ws.send(JSON.stringify({ type: 'info', message: 'Connecting to Render log stream...' }))
+      const queryString = new URLSearchParams()
+      appendQuery(queryString, filters)
+      const upstream = 'wss://api.render.com/v1/logs/subscribe?' + queryString.toString()
       renderWs = new WebSocket(upstream, {
-        headers: { Authorization: `Bearer ${env.renderApiKey}` },
-      })
-      renderWs.on('open', () => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ type: 'info', message: 'Connected to Render log stream' }))
-        }
+        headers: { Authorization: 'Bearer ' + env.renderApiKey },
+        handshakeTimeout: env.renderTimeoutMs,
+        maxPayload: 8 * 1024 * 1024,
       })
       renderWs.on('message', (data) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(data.toString())
       })
       renderWs.on('error', () => {
-        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'error', message: 'Upstream log stream failed' }))
+        if (ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ type: 'error', code: 'RENDER_STREAM_ERROR', message: 'Upstream log stream failed' }))
+          ws.close(1011, 'Upstream stream failed')
+        }
       })
       renderWs.on('close', () => {
         if (ws.readyState === WebSocket.OPEN) ws.close(1000, 'Render stream closed')
       })
-    } catch {
-      if (ws.readyState === WebSocket.OPEN) ws.close(1011, 'Log stream unavailable')
+    } catch (error) {
+      if (ws.readyState === WebSocket.OPEN) {
+        const failure = asApiError(error)
+        ws.send(JSON.stringify({ type: 'error', code: failure.code, message: failure.message }))
+        ws.close(failure.status >= 500 ? 1011 : 1008, 'Log stream unavailable')
+      }
     }
   })()
 })
