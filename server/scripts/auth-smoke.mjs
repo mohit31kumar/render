@@ -12,11 +12,11 @@ const adminPassword = 'correct-password-for-security-smoke-2026'
 const salt = randomBytes(24)
 const hash = scryptSync(adminPassword, salt, 64)
 const adminHash = `scrypt$${salt.toString('base64url')}$${hash.toString('base64url')}`
-const trustedOrigin = 'http://localhost:5173'
 
 const probe = createServer()
 await new Promise((resolve, reject) => { probe.once('error', reject); probe.listen(0, '127.0.0.1', resolve) })
 const { port } = probe.address()
+const trustedOrigin = 'http://127.0.0.1:' + port
 await new Promise(resolve => probe.close(resolve))
 
 const fixture = mkdtempSync(join(tmpdir(), 'render-monitor-client-'))
