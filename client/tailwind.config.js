@@ -11,13 +11,22 @@ export default {
           primary: 'rgb(var(--text-primary) / <alpha-value>)', secondary: 'rgb(var(--text-secondary) / <alpha-value>)',
           muted: 'rgb(var(--text-muted) / <alpha-value>)', disabled: 'rgb(var(--text-disabled) / <alpha-value>)',
         },
-        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', hover: 'rgb(var(--primary-hover) / <alpha-value>)', soft: 'rgb(var(--primary) / 0.12)', glow: 'rgb(var(--primary) / 0.18)' },
+        primary: { DEFAULT: 'rgb(var(--primary) / <alpha-value>)', hover: 'rgb(var(--primary-hover) / <alpha-value>)', soft: 'rgb(var(--primary-soft) / <alpha-value>)', glow: 'rgb(var(--primary) / 0.18)' },
         'on-primary': 'rgb(var(--on-primary) / <alpha-value>)',
         'on-danger': 'rgb(var(--on-danger) / <alpha-value>)',
         success: { DEFAULT: 'rgb(var(--success) / <alpha-value>)', soft: 'rgb(var(--success) / 0.10)', glow: 'rgb(var(--success) / 0.20)' },
         warning: { DEFAULT: 'rgb(var(--warning) / <alpha-value>)', soft: 'rgb(var(--warning) / 0.10)', glow: 'rgb(var(--warning) / 0.20)' },
         danger: { DEFAULT: 'rgb(var(--danger) / <alpha-value>)', soft: 'rgb(var(--danger) / 0.10)', glow: 'rgb(var(--danger) / 0.20)' },
         info: { DEFAULT: 'rgb(var(--info) / <alpha-value>)', soft: 'rgb(var(--info) / 0.10)', glow: 'rgb(var(--info) / 0.20)' },
+      },
+      // Preserve the original brand/status swatches, but use accessible tones for text.
+      textColor: {
+        'text-muted': 'rgb(var(--text-muted-foreground) / <alpha-value>)',
+        'text-disabled': 'rgb(var(--text-disabled-foreground) / <alpha-value>)',
+        success: 'rgb(var(--success-foreground) / <alpha-value>)',
+        warning: 'rgb(var(--warning-foreground) / <alpha-value>)',
+        danger: 'rgb(var(--danger-foreground) / <alpha-value>)',
+        info: 'rgb(var(--info-foreground) / <alpha-value>)',
       },
       fontFamily: {
         sans: ['"Inter"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', 'sans-serif'],

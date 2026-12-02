@@ -5,12 +5,33 @@
 @layer base {
   :root {
     color-scheme: light;
-    --bg: 245 247 250; --bg-secondary: 233 237 243;
-    --surface: 255 255 255; --surface-elevated: 250 251 253; --surface-hover: 238 242 248;
-    --border: 213 220 230; --border-hover: 154 166 184;
-    --text-primary: 21 30 46; --text-secondary: 52 65 85; --text-muted: 86 102 123; --text-disabled: 107 120 140;
-    --primary: 67 56 202; --primary-hover: 55 48 163; --on-primary: 255 255 255;
-    --success: 21 115 72; --warning: 146 87 8; --danger: 180 42 54; --on-danger: 255 255 255; --info: 31 91 166;
+    /* Original Render Monitor light palette; text-only contrast variants below. */
+    --bg: 247 243 239;
+    --bg-secondary: 240 235 228;
+    --surface: 255 255 255;
+    --surface-elevated: 252 249 246;
+    --surface-hover: 245 240 234;
+    --border: 228 218 210;
+    --border-hover: 209 197 184;
+    --text-primary: 41 35 35;
+    --text-secondary: 102 92 92;
+    --text-muted: 140 130 130;
+    --text-disabled: 168 158 158;
+    --primary: 143 63 79;
+    --primary-hover: 116 48 62;
+    --primary-soft: 243 226 229;
+    --on-primary: 255 255 255;
+    --success: 47 135 96;
+    --warning: 183 122 37;
+    --danger: 185 67 67;
+    --on-danger: 255 255 255;
+    --info: 82 122 158;
+    --text-muted-foreground: 111 100 100;
+    --text-disabled-foreground: 117 107 107;
+    --success-foreground: 35 104 70;
+    --warning-foreground: 133 83 17;
+    --danger-foreground: 166 50 63;
+    --info-foreground: 55 94 130;
     --scrollbar-width: 8px;
     --scrollbar-thumb-bg: rgb(var(--border-hover));
     --scrollbar-thumb-hover: rgb(var(--text-muted));
@@ -18,12 +39,33 @@
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --bg: 13 18 29; --bg-secondary: 19 26 39;
-    --surface: 22 30 44; --surface-elevated: 28 38 54; --surface-hover: 35 46 64;
-    --border: 53 67 87; --border-hover: 101 119 145;
-    --text-primary: 237 242 249; --text-secondary: 197 208 224; --text-muted: 158 174 196; --text-disabled: 135 151 175;
-    --primary: 165 180 252; --primary-hover: 199 210 254; --on-primary: 18 25 43;
-    --success: 110 231 183; --warning: 250 204 105; --danger: 251 145 155; --on-danger: 59 12 20; --info: 147 197 253;
+    /* Warm charcoal, rose and burgundy-inspired dark companion. */
+    --bg: 27 21 24;
+    --bg-secondary: 35 27 31;
+    --surface: 43 34 38;
+    --surface-elevated: 48 38 43;
+    --surface-hover: 56 45 50;
+    --border: 81 65 73;
+    --border-hover: 130 109 118;
+    --text-primary: 246 238 238;
+    --text-secondary: 217 203 208;
+    --text-muted: 191 170 177;
+    --text-disabled: 165 141 150;
+    --primary: 226 160 174;
+    --primary-hover: 240 189 202;
+    --primary-soft: 74 48 59;
+    --on-primary: 48 19 28;
+    --success: 120 213 166;
+    --warning: 241 193 124;
+    --danger: 246 160 160;
+    --on-danger: 57 20 25;
+    --info: 165 198 228;
+    --text-muted-foreground: 191 170 177;
+    --text-disabled-foreground: 165 141 150;
+    --success-foreground: 120 213 166;
+    --warning-foreground: 241 193 124;
+    --danger-foreground: 246 160 160;
+    --info-foreground: 165 198 228;
   }
 
   * {
